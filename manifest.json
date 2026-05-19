@@ -20,6 +20,7 @@
     "content_scripts": [
         {
             "js": [
+                "common.js",
                 "autofill.js"
             ],
             "matches": ["<all_urls>"],

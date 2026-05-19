@@ -3,11 +3,8 @@
 /* ============================================================
  * Auth Autofill (본인인증 자동완성) - content script
  * 한국 휴대전화 본인인증 서비스 자동완성 브라우저 확장 프로그램
+ * (browserAPI는 common.js에서 제공 — manifest content_scripts 순서상 먼저 로드됨)
  * ============================================================ */
-
-const browserAPI = (typeof browser !== 'undefined') ? browser
-                 : (typeof chrome !== 'undefined') ? chrome
-                 : null;
 
 const DEBUG = false;
 
@@ -35,6 +32,7 @@ const WAY = {
 };
 
 const POLL_INTERVAL = 500;
+const POLL_TIMEOUT = 5 * 60 * 1000; // 5분 경과 후 폴링 자동 종료(인증 페이지 수명 초과 시 누수 방지)
 
 /* ----- 도메인 유틸 ----- */
 
@@ -151,6 +149,7 @@ function poll(callback) {
             log(e);
         }
     }, POLL_INTERVAL);
+    setTimeout(function () { clearInterval(id); }, POLL_TIMEOUT);
     return id;
 }
 

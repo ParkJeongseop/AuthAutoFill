@@ -1,33 +1,26 @@
+'use strict';
+
 /* ============================================================
  * Auth Autofill (본인인증 자동완성) - popup script
+ * (browserAPI는 common.js에서 제공 — popup.html 로드 순서상 먼저 로드됨)
  * ============================================================ */
-
-function getBrowser() {
-    if (typeof browser !== 'undefined') {
-        return browser;
-    } else if (typeof chrome !== 'undefined') {
-        return chrome;
-    }
-}
-
-browser = getBrowser();
 
 /* ----- 표시용 변환 ----- */
 
 function getCarrierName(carrierCode) {
     let name;
     if (carrierCode == '1') {
-        name = browser.i18n.getMessage('carrier_SKT');
+        name = browserAPI.i18n.getMessage('carrier_SKT');
     } else if (carrierCode == '2') {
-        name = browser.i18n.getMessage('carrier_KT');
+        name = browserAPI.i18n.getMessage('carrier_KT');
     } else if (carrierCode == '3') {
-        name = browser.i18n.getMessage('carrier_LGU');
+        name = browserAPI.i18n.getMessage('carrier_LGU');
     } else if (carrierCode == '4') {
-        name = browser.i18n.getMessage('carrier_SKT_MNVO');
+        name = browserAPI.i18n.getMessage('carrier_SKT_MNVO');
     } else if (carrierCode == '5') {
-        name = browser.i18n.getMessage('carrier_KT_MNVO');
+        name = browserAPI.i18n.getMessage('carrier_KT_MNVO');
     } else if (carrierCode == '6') {
-        name = browser.i18n.getMessage('carrier_LGU_MNVO');
+        name = browserAPI.i18n.getMessage('carrier_LGU_MNVO');
     }
     return name;
 }
@@ -54,12 +47,12 @@ function formatPhoneNumber(phoneNumber) {
 /* ----- 프로필 CRUD ----- */
 
 function addProfile(prof) {
-    browser.storage.sync.get(function (data) {
+    browserAPI.storage.sync.get(function (data) {
         const profilesOb = data.profiles ? JSON.parse(data.profiles) : { profiles: [] };
         profilesOb.profiles.push(prof);
         const newIndex = profilesOb.profiles.length - 1;
 
-        browser.storage.sync.set({
+        browserAPI.storage.sync.set({
             profiles: JSON.stringify(profilesOb),
             selectedProfile: newIndex,
             on: 1,
@@ -70,7 +63,7 @@ function addProfile(prof) {
 }
 
 function selectProfile(id) {
-    browser.storage.sync.set({
+    browserAPI.storage.sync.set({
         selectedProfile: id,
         on: 1,
     }, function () {
@@ -79,11 +72,11 @@ function selectProfile(id) {
 }
 
 function deleteProfile(id) {
-    browser.storage.sync.get(function (data) {
+    browserAPI.storage.sync.get(function (data) {
         const profilesOb = JSON.parse(data.profiles);
         delete profilesOb.profiles[id];
 
-        browser.storage.sync.set({
+        browserAPI.storage.sync.set({
             profiles: JSON.stringify(profilesOb),
         }, function () {
             location.reload();
@@ -95,52 +88,52 @@ function deleteProfile(id) {
 
 function i18n() {
     // 헤더 및 메인 텍스트
-    document.getElementById('header_title').innerText = browser.i18n.getMessage('auth_autofill');
-    document.getElementById('toggle_label').innerText = browser.i18n.getMessage('autofill_enable');
-    document.getElementById('saved_profiles_title').innerText = browser.i18n.getMessage('saved_profiles');
-    document.getElementById('add_new_profile_btn').innerText = browser.i18n.getMessage('add_new_profile');
-    document.getElementById('add_new_profile_title').innerText = browser.i18n.getMessage('add_new_profile');
+    document.getElementById('header_title').innerText = browserAPI.i18n.getMessage('auth_autofill');
+    document.getElementById('toggle_label').innerText = browserAPI.i18n.getMessage('autofill_enable');
+    document.getElementById('saved_profiles_title').innerText = browserAPI.i18n.getMessage('saved_profiles');
+    document.getElementById('add_new_profile_btn').innerText = browserAPI.i18n.getMessage('add_new_profile');
+    document.getElementById('add_new_profile_title').innerText = browserAPI.i18n.getMessage('add_new_profile');
 
     // 폼 라벨
-    document.getElementById('name_label').innerText = browser.i18n.getMessage('name_label');
-    document.getElementById('phone_label').innerText = browser.i18n.getMessage('phone_label');
-    document.getElementById('carrier_label').innerText = browser.i18n.getMessage('carrier_label');
-    document.getElementById('birth_label').innerText = browser.i18n.getMessage('birth_label');
-    document.getElementById('nationality_label').innerText = browser.i18n.getMessage('nationality_label');
-    document.getElementById('gender_label').innerText = browser.i18n.getMessage('gender_label');
-    document.getElementById('auth_method_label').innerText = browser.i18n.getMessage('auth_method_label');
+    document.getElementById('name_label').innerText = browserAPI.i18n.getMessage('name_label');
+    document.getElementById('phone_label').innerText = browserAPI.i18n.getMessage('phone_label');
+    document.getElementById('carrier_label').innerText = browserAPI.i18n.getMessage('carrier_label');
+    document.getElementById('birth_label').innerText = browserAPI.i18n.getMessage('birth_label');
+    document.getElementById('nationality_label').innerText = browserAPI.i18n.getMessage('nationality_label');
+    document.getElementById('gender_label').innerText = browserAPI.i18n.getMessage('gender_label');
+    document.getElementById('auth_method_label').innerText = browserAPI.i18n.getMessage('auth_method_label');
 
     // 입력 필드 placeholder
-    document.getElementById('name').placeholder = browser.i18n.getMessage('name_placeholder');
-    document.getElementById('phone_number').placeholder = browser.i18n.getMessage('phone_placeholder');
-    document.getElementById('birth').placeholder = browser.i18n.getMessage('birth_placeholder');
+    document.getElementById('name').placeholder = browserAPI.i18n.getMessage('name_placeholder');
+    document.getElementById('phone_number').placeholder = browserAPI.i18n.getMessage('phone_placeholder');
+    document.getElementById('birth').placeholder = browserAPI.i18n.getMessage('birth_placeholder');
 
     // 통신사 옵션
-    document.getElementById('op_carrier').innerText = browser.i18n.getMessage('carrier_select');
-    document.getElementById('op_skt').innerText = browser.i18n.getMessage('carrier_SKT');
-    document.getElementById('op_kt').innerText = browser.i18n.getMessage('carrier_KT');
-    document.getElementById('op_lgu').innerText = browser.i18n.getMessage('carrier_LGU');
-    document.getElementById('op_skt_mvno').innerText = browser.i18n.getMessage('carrier_SKT_MNVO');
-    document.getElementById('op_kt_mvno').innerText = browser.i18n.getMessage('carrier_KT_MNVO');
-    document.getElementById('op_lgu_mvno').innerText = browser.i18n.getMessage('carrier_LGU_MNVO');
+    document.getElementById('op_carrier').innerText = browserAPI.i18n.getMessage('carrier_select');
+    document.getElementById('op_skt').innerText = browserAPI.i18n.getMessage('carrier_SKT');
+    document.getElementById('op_kt').innerText = browserAPI.i18n.getMessage('carrier_KT');
+    document.getElementById('op_lgu').innerText = browserAPI.i18n.getMessage('carrier_LGU');
+    document.getElementById('op_skt_mvno').innerText = browserAPI.i18n.getMessage('carrier_SKT_MNVO');
+    document.getElementById('op_kt_mvno').innerText = browserAPI.i18n.getMessage('carrier_KT_MNVO');
+    document.getElementById('op_lgu_mvno').innerText = browserAPI.i18n.getMessage('carrier_LGU_MNVO');
 
     // 국적 옵션
-    document.getElementById('op_citizen').innerText = browser.i18n.getMessage('citizen');
-    document.getElementById('op_foreigner').innerText = browser.i18n.getMessage('foreigner');
+    document.getElementById('op_citizen').innerText = browserAPI.i18n.getMessage('citizen');
+    document.getElementById('op_foreigner').innerText = browserAPI.i18n.getMessage('foreigner');
 
     // 성별 옵션
-    document.getElementById('op_gender').innerText = browser.i18n.getMessage('gender_select');
-    document.getElementById('op_male').innerText = browser.i18n.getMessage('male');
-    document.getElementById('op_female').innerText = browser.i18n.getMessage('female');
+    document.getElementById('op_gender').innerText = browserAPI.i18n.getMessage('gender_select');
+    document.getElementById('op_male').innerText = browserAPI.i18n.getMessage('male');
+    document.getElementById('op_female').innerText = browserAPI.i18n.getMessage('female');
 
     // 인증방식 옵션
-    document.getElementById('op_method').innerText = browser.i18n.getMessage('auth_method_select');
-    document.getElementById('op_sms').innerText = browser.i18n.getMessage('sms');
-    document.getElementById('op_pass').innerText = browser.i18n.getMessage('pass');
+    document.getElementById('op_method').innerText = browserAPI.i18n.getMessage('auth_method_select');
+    document.getElementById('op_sms').innerText = browserAPI.i18n.getMessage('sms');
+    document.getElementById('op_pass').innerText = browserAPI.i18n.getMessage('pass');
 
     // 버튼 텍스트
-    document.getElementById('create_profile_btn').innerText = browser.i18n.getMessage('create_profile');
-    document.getElementById('cancel_btn').innerText = browser.i18n.getMessage('cancel');
+    document.getElementById('create_profile_btn').innerText = browserAPI.i18n.getMessage('create_profile');
+    document.getElementById('cancel_btn').innerText = browserAPI.i18n.getMessage('cancel');
 }
 
 /* ----- 프로필 목록 렌더링 ----- */
@@ -257,7 +250,7 @@ window.onload = function () {
 
     // 자동완성 on/off 토글
     document.getElementById('onoffswitch').addEventListener('change', function () {
-        browser.storage.sync.set({
+        browserAPI.storage.sync.set({
             on: (this.checked ? 1 : 0),
         });
     });
@@ -359,14 +352,14 @@ window.onload = function () {
         const way = document.getElementById('way');
 
         if (name.value.length < 2) {
-            window.alert(browser.i18n.getMessage('enter_name'));
+            window.alert(browserAPI.i18n.getMessage('enter_name'));
             name.focus();
             name.select();
             return false;
         }
 
         if (carrier.value == '-1') {
-            window.alert(browser.i18n.getMessage('select_carrier'));
+            window.alert(browserAPI.i18n.getMessage('select_carrier'));
             carrier.focus();
             return false;
         }
@@ -374,7 +367,7 @@ window.onload = function () {
         // 휴대폰번호 검증 - 하이픈 제거하고 숫자만으로 검증
         const phoneNumbers = phone_number.value.replace(/\D/g, '');
         if (phoneNumbers.length < 10 || phoneNumbers.length > 11) {
-            window.alert(browser.i18n.getMessage('check_number'));
+            window.alert(browserAPI.i18n.getMessage('check_number'));
             phone_number.focus();
             phone_number.select();
             return false;
@@ -383,20 +376,20 @@ window.onload = function () {
         // 생년월일 검증 - 하이픈 제거하고 숫자만으로 검증
         const birthNumbers = birth.value.replace(/\D/g, '');
         if (birthNumbers.length != 8) {
-            window.alert(browser.i18n.getMessage('check_birthday'));
+            window.alert(browserAPI.i18n.getMessage('check_birthday'));
             birth.focus();
             birth.select();
             return false;
         }
 
         if (gender.value == '-1') {
-            window.alert(browser.i18n.getMessage('select_gender'));
+            window.alert(browserAPI.i18n.getMessage('select_gender'));
             gender.focus();
             return false;
         }
 
         if (way.value == '-1') {
-            window.alert(browser.i18n.getMessage('select_auth_method'));
+            window.alert(browserAPI.i18n.getMessage('select_auth_method'));
             way.focus();
             return false;
         }
@@ -415,12 +408,12 @@ window.onload = function () {
     });
 
     // 저장된 프로필 목록 렌더링
-    browser.storage.sync.get(function (data) {
+    browserAPI.storage.sync.get(function (data) {
         if (!(data.on === undefined)) {
             document.getElementById('onoffswitch').checked = (data.on ? true : false);
         } else {
             document.getElementById('onoffswitch').checked = true;
-            browser.storage.sync.set({ on: 1 });
+            browserAPI.storage.sync.set({ on: 1 });
         }
 
         const profilesOb = data.profiles ? JSON.parse(data.profiles) : { profiles: [] };
