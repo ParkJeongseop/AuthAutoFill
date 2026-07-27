@@ -31,8 +31,6 @@ const WAY = {
     PASS: '2',
 };
 
-const POLL_INTERVAL = 500;
-const POLL_TIMEOUT = 5 * 60 * 1000; // 5분 경과 후 폴링 자동 종료(인증 페이지 수명 초과 시 누수 방지)
 
 /* ----- 도메인 유틸 ----- */
 
@@ -94,15 +92,73 @@ function fire(element, eventType) {
     }
 }
 
-/** 요소 값 설정 + 선택적 이벤트 발생 (요소가 없으면 무시) */
+/* ----- 채움 정책 -----
+ * - 요소당 1회만 자동완성: 사용자가 지우거나 고친 값을 다시 덮지 않는다.
+ * - 이미 값이 있는 입력칸은 건드리지 않는다.
+ * - 사이트가 폼을 리셋(DOM 교체)하면 새 요소로 인식되어 다시 채워진다.
+ */
+const touched = new WeakSet();
+
+/** 요소 값 설정 + 선택적 이벤트 발생. 채움 정책에 따라 건너뛸 수 있다. */
 function setValue(element, value, eventType) {
     if (!element) {
         return;
     }
-    element.value = value;
+    const str = String(value);
+    if (element.tagName === 'SELECT') {
+        // 사용자가 이미 다른 값을 골라둔 경우 존중
+        if (element.value === str || element.selectedIndex > 0) {
+            return;
+        }
+        // 옵션이 아직 로드되지 않았으면 다음 DOM 변화 때 재시도
+        if (!Array.from(element.options).some(function (o) { return o.value === str; })) {
+            return;
+        }
+        element.value = str;
+    } else {
+        if (touched.has(element)) {
+            return;
+        }
+        touched.add(element);
+        if (element.value !== '') {
+            return; // 기존 입력값 존중
+        }
+        element.value = str;
+    }
     if (eventType) {
         fire(element, eventType);
     }
+}
+
+/** 체크박스 1회 체크. 실제로 클릭했을 때만 true 반환 */
+function checkOnce(element) {
+    if (!element || touched.has(element)) {
+        return false;
+    }
+    touched.add(element);
+    if (element.checked) {
+        return false;
+    }
+    element.click();
+    return true;
+}
+
+/** 요소 1회 클릭 (감시 콜백 안에서 반복 클릭되면 안 되는 라디오/버튼용) */
+function clickOnce(element) {
+    if (!element || touched.has(element)) {
+        return;
+    }
+    touched.add(element);
+    element.click();
+}
+
+/** 요소 1회 포커스 */
+function focusOnce(element) {
+    if (!element || touched.has(element)) {
+        return;
+    }
+    touched.add(element);
+    element.focus();
 }
 
 /** 요소 클릭 (요소가 없으면 무시) */
@@ -137,20 +193,45 @@ function pickByCarrier(code, map) {
 }
 
 /**
- * 폴링 헬퍼. callback을 POLL_INTERVAL 주기로 반복 실행한다.
- * callback은 인자로 stop()을 받아 스스로 폴링을 멈출 수 있다.
- * @returns {number} interval ID
+ * fillFn을 즉시 1회 실행하고, 이후 DOM 변화가 있을 때마다 재실행한다.
+ * (500ms 폴링 대체 — 유휴 비용 없이 폼 등장/리셋/옵션 로드에 즉시 반응.
+ * 채움 정책이 멱등성을 보장하므로 반복 실행해도 값을 덮어쓰지 않는다.)
+ * fillFn은 인자로 stop()을 받아 감시를 스스로 끝낼 수 있다.
+ * @returns {MutationObserver}
  */
-function poll(callback) {
-    const id = setInterval(function () {
+function observeAndFill(fillFn, root) {
+    root = root || document.body;
+    let scheduled = false;
+    let stopped = false;
+    const obs = new MutationObserver(function () {
+        if (!scheduled && !stopped) {
+            scheduled = true;
+            requestAnimationFrame(run);
+        }
+    });
+    const stop = function () {
+        stopped = true;
+        obs.disconnect();
+    };
+    function run() {
+        scheduled = false;
+        if (stopped) {
+            return;
+        }
         try {
-            callback(function () { clearInterval(id); });
+            fillFn(stop);
         } catch (e) {
             log(e);
         }
-    }, POLL_INTERVAL);
-    setTimeout(function () { clearInterval(id); }, POLL_TIMEOUT);
-    return id;
+    }
+    obs.observe(root, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['class', 'style'],
+    });
+    run();
+    return obs;
 }
 
 /* ============================================================
@@ -174,61 +255,76 @@ const submitFmCarrier = '#submitFm > table > tbody > tr.telecom > td > select:nt
 const submitFmPhone1 = '#submitFm > table > tbody > tr.telecom > td > select:nth-child(2)';
 
 /**
- * MOIS 간편인증 폼 1개를 자동완성한다.
+ * MOIS 간편인증 폼 1개 채우기 (1회분 — 감시 콜백 안에서 반복 호출된다).
  * cfg: { name, birth8, birth6, rrn, phone1, phone2, carrier, agree } - 각 input 셀렉터(null 허용)
- * @returns {number} interval ID
  */
+function fillMoisForm(profile, cfg) {
+    setValue($(cfg.name), profile.name, 'input');
+    setValue($(cfg.birth8), profile.birth, 'input');
+    setValue($(cfg.birth6), profile.birth.substr(2, 6), 'input');
+    setValue($(cfg.phone1), profile.phone_number.substr(0, 3), 'change');
+    setValue($(cfg.phone2), profile.phone_number.substr(3, 8), 'input');
+
+    const carrierEl = $(cfg.carrier);
+    if (carrierEl) {
+        const letter = pickByCarrier(profile.carrier, {
+            skt: 'S', kt: 'K', lgu: 'L',
+            sktMvno: 'S', ktMvno: 'K', lguMvno: 'L',
+        });
+        if (letter) {
+            setValue(carrierEl, letter, 'change');
+        }
+    }
+
+    if (checkOnce($(cfg.agree))) {
+        focusEl($(cfg.rrn)); // 약관 동의 직후 주민등록번호 입력으로 포커스 이동
+    }
+}
+
+/** MOIS 간편인증 폼을 감시하며 자동완성한다. @returns {MutationObserver} */
 function autofillMois(profile, cfg) {
-    return poll(function () {
-        setValue($(cfg.name), profile.name, 'input');
-        setValue($(cfg.birth8), profile.birth, 'input');
-        setValue($(cfg.birth6), profile.birth.substr(2, 6), 'input');
-        setValue($(cfg.phone1), profile.phone_number.substr(0, 3), 'change');
-        setValue($(cfg.phone2), profile.phone_number.substr(3, 8), 'input');
-
-        const carrierEl = $(cfg.carrier);
-        if (carrierEl) {
-            const letter = pickByCarrier(profile.carrier, {
-                skt: 'S', kt: 'K', lgu: 'L',
-                sktMvno: 'S', ktMvno: 'K', lguMvno: 'L',
-            });
-            if (letter) {
-                carrierEl.value = letter;
-            }
-            fire(carrierEl, 'change');
-        }
-
-        const agreeEl = $(cfg.agree);
-        if (agreeEl && !agreeEl.checked) {
-            agreeEl.click();
-            focusEl($(cfg.rrn)); // 주민등록번호 입력 포커스
-        }
+    return observeAndFill(function () {
+        fillMoisForm(profile, cfg);
     });
 }
 
 /**
  * MOIS 사이트 자동완성 실행. cfg에 altPhone1/altPhone2가 있으면
- * 전화번호 셀렉터만 바꿔 한 번 더 실행한다(페이지 변형 대응).
+ * 전화번호 셀렉터만 바꿔 한 번 더 채운다(페이지 변형 대응).
  */
 function runMois(profile, cfg) {
-    autofillMois(profile, cfg);
-    if (cfg.altPhone1 !== undefined || cfg.altPhone2 !== undefined) {
-        autofillMois(profile, Object.assign({}, cfg, {
-            phone1: cfg.altPhone1,
-            phone2: cfg.altPhone2,
-        }));
-    }
+    return observeAndFill(function () {
+        fillMoisForm(profile, cfg);
+        if (cfg.altPhone1 !== undefined || cfg.altPhone2 !== undefined) {
+            fillMoisForm(profile, Object.assign({}, cfg, {
+                phone1: cfg.altPhone1,
+                phone2: cfg.altPhone2,
+            }));
+        }
+    });
 }
 
-/** 모바일 신분증 자동완성 (정부24 및 미등록 사이트 폴백 공통) */
-function pollMobileId(profile) {
-    return poll(function () {
-        setValue($('#name'), profile.name);
-        setValue($('#telno'), profile.phone_number);
-        const agree = $('#allAgree');
-        if (agree && !agree.checked) {
-            agree.click();
-        }
+/**
+ * 모바일 신분증 자동완성 1회분 (정부24 및 미등록 사이트 폴백 공통).
+ * #name 하나만으로는 절대 동작하지 않는다 — 일반 사이트의 이름 입력칸 오발동 방지를 위해
+ * 시그니처(#name + #telno + #allAgree 동시 존재)가 갖춰졌을 때만 채운다.
+ */
+function fillMobileId(profile) {
+    const nameEl = $('#name');
+    const telEl = $('#telno');
+    const agreeEl = $('#allAgree');
+    if (!nameEl || !telEl || !agreeEl) {
+        return;
+    }
+    setValue(nameEl, profile.name);
+    setValue(telEl, profile.phone_number);
+    checkOnce(agreeEl);
+}
+
+/** 모바일 신분증 폼을 감시하며 자동완성한다. */
+function observeMobileId(profile) {
+    return observeAndFill(function () {
+        fillMobileId(profile);
     });
 }
 
@@ -562,9 +658,9 @@ function handleMobileOk(profile) {
         focusEl($('#pass_01 > section > div > div.group_smsway > ul > li.step_item.step_captcha.captcha_pass.on > div.step_box.capchaInput > input'));
     }
 
-    poll(function () {
+    observeAndFill(function () {
         // 인증번호 입력페이지
-        focusEl($('#sms_02 > section > div > div > div.code_area > div.step_box > input'));
+        focusOnce($('#sms_02 > section > div > div > div.code_area > div.step_box > input'));
     });
 }
 
@@ -892,7 +988,7 @@ function handleGov(profile) {
     });
 
     // 모바일 신분증
-    pollMobileId(profile);
+    observeMobileId(profile);
 }
 
 /** 행정안전부 'Any-ID' 간편 로그인 서비스 */
@@ -918,14 +1014,14 @@ function handleAnyId(profile) {
         agree: null,
     };
 
-    poll(function (stop) {
+    observeAndFill(function (stop) {
         const provider = $('#oacxEmbededContents > div.mobileView > section > ul.providerInfo > li > a');
         // 인증기관 선택완료시
         if (provider && !provider.title.includes('인증기관 선택')) {
             const run = autofillMois(profile, mobileCfg);
             stop();
             setTimeout(function () {
-                clearInterval(run);
+                run.disconnect();
                 clickEl($('#oacxEmbededContents > div.alertArea > div > div.btnArea > button'));
             }, 700);
         }
@@ -955,16 +1051,11 @@ function handleHometax(profile) {
     log('홈택스');
 
     // 비회원로그인
-    poll(function () {
+    observeAndFill(function () {
         setValue($('#iptUserNm'), profile.name, 'input');
         setValue($('#iptUserJuminNo1'), profile.birth.substr(2, 6), 'input');
-        const agree1 = $('#prvcClgtArgeYn_input_0');
-        if (agree1 && !agree1.checked) {
-            agree1.click();
-        }
-        const agree2 = $('#ukInfoYn_input_0');
-        if (agree2 && !agree2.checked) {
-            agree2.click();
+        checkOnce($('#prvcClgtArgeYn_input_0'));
+        if (checkOnce($('#ukInfoYn_input_0'))) {
             focusEl($('#iptUserJuminNo2')); // 주민등록번호 입력 포커스
         }
     });
@@ -980,11 +1071,11 @@ function handleHometax(profile) {
 function handleKdca(profile) {
     log('예방접종도우미');
     // 한컴위드 AnySign Lite + (애니사인 라이트 플러스)
-    poll(function () {
+    observeAndFill(function () {
         setValue($('#name'), profile.name);
         setValue($('#birthday'), profile.birth);
         setValue($('#phone'), profile.phone_number);
-        clickEl($('#B3')); // 약관동의
+        checkOnce($('#B3')); // 약관동의 (기존 매 주기 클릭은 체크 토글 위험)
     });
 }
 
@@ -992,15 +1083,13 @@ function handleKdca(profile) {
 function handleJuminegov(profile) {
     log('주민e직접 플랫폼');
 
-    poll(function () {
+    observeAndFill(function () {
         setValue($('#certNm'), profile.name);
         setValue($('#certIino1'), profile.birth.substr(2, 6));
         setValue($('#certTel1'), profile.phone_number.substring(0, 3));
         setValue($('#certTel2'), profile.phone_number.substring(3, 7));
         setValue($('#certTel3'), profile.phone_number.substring(7, 12));
-        const agree = $('#indiInfoUseAgreYnY');
-        if (agree && !agree.checked) {
-            agree.click();
+        if (checkOnce($('#indiInfoUseAgreYnY'))) {
             focusEl($('#certIino2'));
         }
     });
@@ -1015,7 +1104,7 @@ function handleJuminegov(profile) {
 function handleLh(profile) {
     log('LH청약센터');
 
-    poll(function () {
+    observeAndFill(function () {
         // 토스인증서 / KB국민인증서
         const nameInputs = ['#toss_userName', '#kb_userName'];
         // 공동인증서 / 금융인증서 / 토스인증서 / KB국민인증서
@@ -1045,7 +1134,7 @@ function handleLh(profile) {
         // 내/외국인
         const targets = profile.foreigner === '1' ? foreignerInputs : koreanInputs;
         targets.forEach(function (sel) {
-            clickEl($(sel));
+            clickOnce($(sel));
         });
     });
 }
@@ -1060,7 +1149,7 @@ function handleKakaobank(profile) {
 /** 카카오페이 */
 function handleKakaopay(profile) {
     log('카카오페이');
-    poll(function () {
+    observeAndFill(function () {
         setValue($('#phoneNumber'), profile.phone_number, 'input');
         setValue($('#dateOfBirth'), profile.birth.substr(2, 6), 'input');
     });
@@ -1069,7 +1158,7 @@ function handleKakaopay(profile) {
 /** 토스페이 */
 function handleToss(profile) {
     log('토스페이');
-    poll(function () {
+    observeAndFill(function () {
         setValue($('div.form-group.css-aeb6cd.e1um61b20 > div > div > input'), profile.phone_number, 'input');
         setValue($('div.form-group.css-aeb6cd.e1m33tsd0 > div > div > input'), profile.birth.substr(2, 6), 'input');
     });
@@ -1078,25 +1167,20 @@ function handleToss(profile) {
 /** 삼성페이 */
 function handleSamsungPay(profile) {
     log('삼성페이');
-    poll(function () {
+    observeAndFill(function () {
         const opt0 = document.querySelectorAll("[id^='sbOptions_']")[0];
         const koreanBtn = opt0 ? opt0.querySelector('li:nth-child(1) > a') : null;
         const foreignerBtn = opt0 ? opt0.querySelector('li:nth-child(2) > a') : null;
-        const phoneInput = $('#phoneNumber');
-        const birthInput = $('#birthday');
-        const nameInput = $('#name');
 
         // 내/외국인
         if (profile.foreigner === '1') {
-            clickEl(foreignerBtn);
+            clickOnce(foreignerBtn);
         } else {
-            clickEl(koreanBtn);
+            clickOnce(koreanBtn);
         }
 
         // 생년월일
-        if (birthInput) {
-            birthInput.value = profile.birth;
-        }
+        setValue($('#birthday'), profile.birth);
 
         // 통신사 선택
         const opt1 = document.querySelectorAll("[id^='sbOptions_']")[1];
@@ -1105,22 +1189,18 @@ function handleSamsungPay(profile) {
                 skt: 2, kt: 3, lgu: 4, sktMvno: 5, ktMvno: 6, lguMvno: 7,
             });
             if (idx) {
-                clickEl(opt1.querySelector('li:nth-child(' + idx + ') > a'));
+                clickOnce(opt1.querySelector('li:nth-child(' + idx + ') > a'));
             }
         }
 
         // 전화번호
-        if (phoneInput) {
-            phoneInput.value = profile.phone_number;
-        }
+        setValue($('#phoneNumber'), profile.phone_number);
 
         // 성별 선택
-        clickEl($(profile.gender === '1' ? '#male > span' : '#female > span'));
+        clickOnce($(profile.gender === '1' ? '#male > span' : '#female > span'));
 
         // 이름
-        if (nameInput) {
-            nameInput.value = profile.name;
-        }
+        setValue($('#name'), profile.name);
     });
 }
 
@@ -1128,33 +1208,21 @@ function handleSamsungPay(profile) {
 function handleSpayKcp(profile) {
     log('KCP 휴대폰결제');
 
-    poll(function (stop) {
-        const phoneInput1 = $('#select_hp_1');
-        const phoneInput2 = $('#select_hp_2');
-        const birthInput1 = $('#account_num1');
-        const birthInput2 = $('#account_num2');
-        const agreeInput = $('#chk_all');
-
-        if (agreeInput && !agreeInput.checked) {
-            agreeInput.click();
-        }
+    observeAndFill(function (stop) {
+        checkOnce($('#chk_all'));
 
         // 생년월일
-        if (birthInput1) {
-            birthInput1.value = profile.birth.substring(2, 8);
-        }
-        if (birthInput2) {
-            birthInput2.value = getRrnGenderNum(profile.birth, profile.gender, profile.foreigner);
-        }
+        setValue($('#account_num1'), profile.birth.substring(2, 8));
+        setValue($('#account_num2'), getRrnGenderNum(profile.birth, profile.gender, profile.foreigner));
 
         // 통신사 선택
         if ($('#SKT')) {
             if (profile.carrier === CARRIER.SKT) {
-                clickEl($('#SKT'));
+                clickOnce($('#SKT'));
             } else if (profile.carrier === CARRIER.KT) {
-                clickEl($('#KTF'));
+                clickOnce($('#KTF'));
             } else if (profile.carrier === CARRIER.LGU) {
-                clickEl($('#LGT'));
+                clickOnce($('#LGT'));
             } else if (profile.carrier === CARRIER.KT_MVNO) {
                 setValue($('#select_hp1'), 'KTM');
             } else if (profile.carrier === CARRIER.LGU_MVNO) {
@@ -1163,25 +1231,34 @@ function handleSpayKcp(profile) {
         }
 
         // 전화번호
-        if (phoneInput1) {
-            phoneInput1.value = profile.phone_number.substring(3, 7);
-        }
+        setValue($('#select_hp_1'), profile.phone_number.substring(3, 7));
+        const phoneInput2 = $('#select_hp_2');
         if (phoneInput2) {
-            phoneInput2.value = profile.phone_number.substring(7, 11);
+            setValue(phoneInput2, profile.phone_number.substring(7, 11));
             stop();
         }
     });
 }
 
-/** 미등록 사이트 - 기타 MOIS 임베드 추정 */
+/**
+ * 미등록 사이트 폴백.
+ * 사이트별 설정 없이도 정부 표준 컴포넌트가 보이면 자동완성한다.
+ * 반드시 시그니처를 먼저 확인한다 — 일반 사이트의 폼(회원가입, 문의 등)에
+ * 저장된 개인정보를 잘못 입력하는 오발동을 막기 위함.
+ */
 function handleFallback(profile) {
-    runMois(profile, {
+    const cfg = {
         name: oacxName, birth8: oacxBirth8, birth6: oacxBirth6, rrn: oacxRrn,
         phone1: oacxPhone1None, phone2: oacxPhone2, carrier: oacxCarrier, agree: '#totalAgree',
+    };
+    observeAndFill(function () {
+        // MOIS 간편인증: 표준 임베드 컨테이너가 실존할 때만
+        if ($('#oacxEmbededContents')) {
+            fillMoisForm(profile, cfg);
+        }
+        // 모바일 신분증: 시그니처(#name+#telno+#allAgree) 충족 시에만 (fillMobileId 내부에서 판정)
+        fillMobileId(profile);
     });
-
-    // 모바일 신분증
-    pollMobileId(profile);
 }
 
 /** hostname → 핸들러 매핑 (정확히 일치하는 사이트) */
