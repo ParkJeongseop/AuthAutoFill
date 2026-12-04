@@ -190,5 +190,54 @@
     "skt_MNVO_do_not_support_pass": {
         "message": "SKT망 알뜰폰은 PASS앱 인증을 지원하지 않습니다.\nSMS인증을 이용해주세요.",
         "description": ""
+    },
+    "trust_banner_title": {
+        "message": "이 사이트에서 본인인증 정보를 자동완성할까요?",
+        "description": ""
+    },
+    "trust_banner_site": {
+        "message": "사이트: $SITE$",
+        "description": "",
+        "placeholders": {
+            "site": {
+                "content": "$1"
+            }
+        }
+    },
+    "trust_once": {
+        "message": "이번만",
+        "description": ""
+    },
+    "trust_always": {
+        "message": "이 사이트 항상 허용",
+        "description": ""
+    },
+    "trust_dismiss": {
+        "message": "닫기",
+        "description": ""
+    },
+    "trusted_sites": {
+        "message": "신뢰하는 사이트",
+        "description": ""
+    },
+    "trust_all_label": {
+        "message": "모든 사이트에서 확인 없이 자동완성",
+        "description": ""
+    },
+    "trust_all_warning": {
+        "message": "켜면 인증 폼이 있는 모든 사이트에서 묻지 않고 이름·생년월일·휴대폰번호를 입력합니다. 악의적인 사이트가 정보를 읽어갈 수 있으니 꺼 두는 것을 권장합니다.",
+        "description": ""
+    },
+    "trusted_sites_inactive": {
+        "message": "모든 사이트 허용이 켜져 있어 목록은 사용되지 않습니다.",
+        "description": ""
+    },
+    "trusted_sites_empty": {
+        "message": "등록된 사이트가 없습니다. 배너에서 \"이 사이트 항상 허용\"을 누르면 추가됩니다.",
+        "description": ""
+    },
+    "remove": {
+        "message": "제거",
+        "description": ""
     }
 }

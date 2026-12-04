@@ -190,5 +190,54 @@
     "skt_MNVO_do_not_support_pass": {
         "message": "SKT network MVNO does not support PASS app authentication.\nYou can only use SMS authentication.",
         "description": ""
+    },
+    "trust_banner_title": {
+        "message": "Autofill your identity verification info on this site?",
+        "description": ""
+    },
+    "trust_banner_site": {
+        "message": "Site: $SITE$",
+        "description": "",
+        "placeholders": {
+            "site": {
+                "content": "$1"
+            }
+        }
+    },
+    "trust_once": {
+        "message": "Just once",
+        "description": ""
+    },
+    "trust_always": {
+        "message": "Always allow this site",
+        "description": ""
+    },
+    "trust_dismiss": {
+        "message": "Dismiss",
+        "description": ""
+    },
+    "trusted_sites": {
+        "message": "Trusted sites",
+        "description": ""
+    },
+    "trust_all_label": {
+        "message": "Autofill on all sites without asking",
+        "description": ""
+    },
+    "trust_all_warning": {
+        "message": "When on, your name, date of birth and phone number are filled on any site with a verification form, without asking. A malicious site could read them, so keeping this off is recommended.",
+        "description": ""
+    },
+    "trusted_sites_inactive": {
+        "message": "All sites are allowed, so the list is not used.",
+        "description": ""
+    },
+    "trusted_sites_empty": {
+        "message": "No trusted sites yet. They are added when you choose \"Always allow this site\" on the banner.",
+        "description": ""
+    },
+    "remove": {
+        "message": "Remove",
+        "description": ""
     }
 }

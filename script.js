@@ -91,6 +91,9 @@ function i18n() {
     document.getElementById('header_title').innerText = browserAPI.i18n.getMessage('auth_autofill');
     document.getElementById('toggle_label').innerText = browserAPI.i18n.getMessage('autofill_enable');
     document.getElementById('saved_profiles_title').innerText = browserAPI.i18n.getMessage('saved_profiles');
+    document.getElementById('trusted_sites_title').innerText = browserAPI.i18n.getMessage('trusted_sites');
+    document.getElementById('trust_all_label').innerText = browserAPI.i18n.getMessage('trust_all_label');
+    document.getElementById('trust_all_warning').innerText = browserAPI.i18n.getMessage('trust_all_warning');
     document.getElementById('add_new_profile_btn').innerText = browserAPI.i18n.getMessage('add_new_profile');
     document.getElementById('add_new_profile_title').innerText = browserAPI.i18n.getMessage('add_new_profile');
 
@@ -427,8 +430,53 @@ window.onload = function () {
         }
     });
 
+    // 신뢰하는 사이트: 전체 허용 토글 + 목록
+    document.getElementById('trustAllSwitch').addEventListener('change', function () {
+        browserAPI.storage.sync.set({ trustAllDomains: this.checked }, renderTrusted);
+    });
+    renderTrusted();
+
     i18n();
 };
+
+/* ----- 신뢰하는 사이트 ----- */
+
+/** 전체 허용 토글과 신뢰 도메인 목록을 다시 그린다 */
+function renderTrusted() {
+    browserAPI.storage.sync.get(function (data) {
+        const list = data.trustedDomains || [];
+        const trustAll = !!data.trustAllDomains;
+        const ul = document.getElementById('trustedUL');
+        const empty = document.getElementById('trusted_sites_empty');
+
+        document.getElementById('trustAllSwitch').checked = trustAll;
+        ul.textContent = '';
+        ul.classList.toggle('inactive', trustAll);
+        // 전체 허용 중에는 목록이 쓰이지 않는다
+        empty.innerText = trustAll ? browserAPI.i18n.getMessage('trusted_sites_inactive')
+            : (list.length ? '' : browserAPI.i18n.getMessage('trusted_sites_empty'));
+
+        list.forEach(function (host) {
+            const li = document.createElement('li');
+            const span = document.createElement('span');
+            span.textContent = host;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'trusted-remove';
+            btn.textContent = browserAPI.i18n.getMessage('remove');
+            btn.addEventListener('click', function () {
+                browserAPI.storage.sync.get(function (cur) {
+                    browserAPI.storage.sync.set({
+                        trustedDomains: (cur.trustedDomains || []).filter(function (h) { return h !== host; }),
+                    }, renderTrusted);
+                });
+            });
+            li.appendChild(span);
+            li.appendChild(btn);
+            ul.appendChild(li);
+        });
+    });
+}
 
 /* ----- 휴대폰번호 → 통신사 자동 선택 ----- */
 

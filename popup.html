@@ -147,6 +147,24 @@
                 </div>
             </form>
         </div>
+
+        <!-- 신뢰하는 사이트 (등록되지 않은 사이트의 자동완성 허용 관리) -->
+        <div class="profiles-section">
+            <div class="section-header">
+                <i class="fas fa-shield-alt"></i>
+                <span id="trusted_sites_title">신뢰하는 사이트</span>
+            </div>
+            <div class="toggle-wrapper">
+                <span id="trust_all_label" class="toggle-label">모든 사이트에서 확인 없이 자동완성</span>
+                <label class="switch">
+                    <input type="checkbox" id="trustAllSwitch">
+                    <span class="slider"></span>
+                </label>
+            </div>
+            <p id="trust_all_warning" class="trust-note"></p>
+            <ul id="trustedUL" class="trusted-list"></ul>
+            <p id="trusted_sites_empty" class="trust-note"></p>
+        </div>
     </div>
 </body>
 

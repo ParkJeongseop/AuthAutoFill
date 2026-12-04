@@ -993,11 +993,98 @@ function handleSpayKcp(profile) {
  * 반드시 시그니처를 먼저 확인한다 — 일반 사이트의 폼(회원가입, 문의 등)에
  * 저장된 개인정보를 잘못 입력하는 오발동을 막기 위함.
  */
-function handleFallback(profile) {
-    observeAndFill(function () {
+function handleFallback(profile, data) {
+    const host = window.location.hostname;
+    let trusted = !!data.trustAllDomains || (data.trustedDomains || []).includes(host);
+    let asked = false;
+    const fill = function () {
+        fillOacx(profile);
         // 모바일 신분증: 시그니처(#name+#telno+#allAgree) 충족 시에만 (fillMobileId 내부에서 판정)
         fillMobileId(profile);
+    };
+    observeAndFill(function () {
+        if (trusted) {
+            fill();
+            return;
+        }
+        // 신뢰하지 않은 사이트: 채울 폼이 보일 때 한 번만 묻는다 (닫으면 이 페이지에서는 다시 묻지 않음)
+        if (asked || !hasFallbackForm()) {
+            return;
+        }
+        asked = true;
+        showTrustBanner(host, function (choice) {
+            if (choice === 'dismiss') {
+                return;
+            }
+            if (choice === 'always') {
+                trustDomain(host);
+            }
+            trusted = true;
+            fill();
+        });
     });
+}
+
+/** 폴백이 채울 수 있는 폼(OACX 간편인증 입력칸 또는 모바일 신분증)이 화면에 있는지 */
+function hasFallbackForm() {
+    const root = $id('oacxEmbededContents');
+    if (root && Array.prototype.some.call(root.querySelectorAll('[data-id^="oacx_"]'), isShown)) {
+        return true;
+    }
+    return !!($('#name') && $('#telno') && $('#allAgree'));
+}
+
+/** 도메인을 신뢰 목록에 추가 (팝업에서 제거할 수 있다) */
+function trustDomain(host) {
+    browserAPI.storage.sync.get(function (data) {
+        const list = data.trustedDomains || [];
+        if (!list.includes(host)) {
+            browserAPI.storage.sync.set({ trustedDomains: list.concat(host) });
+        }
+    });
+}
+
+/**
+ * 미등록 사이트에서 자동완성 여부를 묻는 배너 (스타일: banner.css).
+ * @param {function('once'|'always'|'dismiss')} onChoice
+ */
+function showTrustBanner(host, onChoice) {
+    const t = function (key, arg) {
+        return browserAPI.i18n.getMessage(key, arg) || key;
+    };
+    const el = function (tag, className, text) {
+        const node = document.createElement(tag);
+        node.className = className;
+        node.textContent = text || '';
+        return node;
+    };
+    const banner = el('div', 'aaf-banner');
+    const text = el('div', 'aaf-banner__text');
+    text.appendChild(el('div', 'aaf-banner__title', t('trust_banner_title')));
+    text.appendChild(el('div', 'aaf-banner__sub', t('trust_banner_site', host)));
+    banner.appendChild(text);
+
+    [
+        ['once', 'aaf-banner__btn--secondary', t('trust_once')],
+        ['always', 'aaf-banner__btn--primary', t('trust_always')],
+        ['dismiss', 'aaf-banner__btn--dismiss', '×'],
+    ].forEach(function (def) {
+        const btn = el('button', 'aaf-banner__btn ' + def[1], def[2]);
+        btn.type = 'button';
+        if (def[0] === 'dismiss') {
+            btn.setAttribute('aria-label', t('trust_dismiss'));
+        }
+        btn.addEventListener('click', function (ev) {
+            // 실제 사용자 입력만 인정 — 페이지 스크립트가 button.click()으로 대신 허용하는 것을 막는다
+            if (!ev.isTrusted) {
+                return;
+            }
+            banner.remove();
+            onChoice(def[0]);
+        });
+        banner.appendChild(btn);
+    });
+    document.body.appendChild(banner);
 }
 
 /** hostname → 핸들러 매핑 (정확히 일치하는 사이트) */
@@ -1028,26 +1115,24 @@ const SITE_HANDLERS = {
 
 /**
  * 현재 사이트에 맞는 자동완성을 실행한다.
- * 우선순위: 전용 핸들러 → 홈택스(부분일치) → 폴백(OACX 간편인증·모바일 신분증 범용 인식)
+ * 우선순위: 전용 핸들러 → 홈택스(하위 도메인 포함) → 폴백(OACX 간편인증·모바일 신분증 범용 인식)
+ * 등록된 사이트는 확인 없이 채우고, 그 외 사이트의 폴백은 사용자가 신뢰한 도메인에서만 채운다.
+ * @param {object} data - storage.sync 전체 (trustAllDomains, trustedDomains 참조)
  */
-function dispatch(profile) {
+function dispatch(profile, data) {
     const host = window.location.hostname;
+    // 부분일치(includes)는 hometax.go.kr.evil.com 같은 도메인도 통과시키므로 접미사로 비교한다
+    const isHometax = host === 'hometax.go.kr' || host.endsWith('.hometax.go.kr');
+    const handler = SITE_HANDLERS[host] || (isHometax ? handleHometax : null);
 
-    // OACX 간편인증은 전용 핸들러 유무와 무관하게 항상 인식한다 (컨테이너가 없으면 아무것도 안 함)
-    observeOacx(profile);
-
-    const handler = SITE_HANDLERS[host];
     if (handler) {
+        // 등록된 사이트는 OACX 간편인증도 함께 인식한다 (컨테이너가 없으면 아무것도 안 함)
+        observeOacx(profile);
         handler(profile);
         return;
     }
 
-    if (host.includes('hometax.go.kr')) {
-        handleHometax(profile);
-        return;
-    }
-
-    handleFallback(profile);
+    handleFallback(profile, data);
 }
 
 /* ============================================================
@@ -1086,6 +1171,6 @@ window.addEventListener('load', function () {
             return;
         }
 
-        dispatch(profile);
+        dispatch(profile, data);
     });
 });
