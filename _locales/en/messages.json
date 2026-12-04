@@ -239,5 +239,21 @@
     "remove": {
         "message": "Remove",
         "description": ""
+    },
+    "tab_profiles": {
+        "message": "Profiles",
+        "description": ""
+    },
+    "tab_sites": {
+        "message": "Sites",
+        "description": ""
+    },
+    "profiles_empty": {
+        "message": "No profiles yet. Add one and it will be filled into verification forms automatically.",
+        "description": ""
+    },
+    "delete": {
+        "message": "Delete",
+        "description": ""
     }
 }

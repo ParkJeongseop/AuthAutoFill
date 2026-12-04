@@ -164,27 +164,27 @@
         "description": ""
     },
     "enter_name": {
-        "message": "이름을 입력하시오",
+        "message": "이름을 2자 이상 입력하세요.",
         "description": ""
     },
     "select_carrier": {
-        "message": "통신사를 선택하시오",
+        "message": "통신사를 선택하세요.",
         "description": ""
     },
     "check_number": {
-        "message": "휴대폰번호를 확인하시오",
+        "message": "휴대폰번호를 확인하세요.",
         "description": ""
     },
     "check_birthday": {
-        "message": "생일을 확인하시오 (8자리) (예, 19990204)",
+        "message": "생년월일 8자리를 입력하세요. (예: 1999/02/04)",
         "description": ""
     },
     "select_gender": {
-        "message": "성별을 선택하시오",
+        "message": "성별을 선택하세요.",
         "description": ""
     },
     "select_auth_method": {
-        "message": "인증방식을 선택하시오",
+        "message": "인증방식을 선택하세요.",
         "description": ""
     },
     "skt_MNVO_do_not_support_pass": {
@@ -238,6 +238,22 @@
     },
     "remove": {
         "message": "제거",
+        "description": ""
+    },
+    "tab_profiles": {
+        "message": "프로필",
+        "description": ""
+    },
+    "tab_sites": {
+        "message": "사이트",
+        "description": ""
+    },
+    "profiles_empty": {
+        "message": "저장된 프로필이 없습니다. 프로필을 추가하면 본인인증 창에 자동으로 입력됩니다.",
+        "description": ""
+    },
+    "delete": {
+        "message": "삭제",
         "description": ""
     }
 }
