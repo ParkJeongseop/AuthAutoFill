@@ -238,74 +238,60 @@ function observeAndFill(fillFn, root) {
  * MOIS "민간 간편인증 서비스" 자동완성
  * ============================================================ */
 
-// #oacxEmbededContents 임베드 폼의 공통 셀렉터
-const OACX = '#oacxEmbededContents > div:nth-child(2) > div > div.formLayout > section > form > div.tab-content > div:nth-child(1) > ul';
-const oacxName = OACX + ' > li:nth-child(1) > div.ul-td > input[type=text]';
-const oacxBirth8 = OACX + ' > li:nth-child(2) > div.ul-td > input';
-const oacxBirth6 = OACX + ' > li.oacx-ssn > div.ul-td > input[type=text]:nth-child(1)';
-const oacxRrn = OACX + ' > li.oacx-ssn > div.ul-td > input[type=password]:nth-child(2)';
-const oacxPhone1 = OACX + ' > li:nth-child(4) > div.ul-td > select:nth-child(2)';
-const oacxPhone1None = OACX + ' > li.none-telecom > div.ul-td > select:nth-child(2)';
-const oacxPhone2 = OACX + ' > li:nth-child(4) > div.ul-td > input';
-const oacxCarrier = OACX + ' > li.telecom > div.ul-td > select.one-third.mr15';
-const oacxCarrier4 = OACX + ' > li:nth-child(4) > div.ul-td > select.one-third.mr15';
-
-// #submitFm 테이블형 폼의 통신사 셀렉터
-const submitFmCarrier = '#submitFm > table > tbody > tr.telecom > td > select:nth-child(1)';
-const submitFmPhone1 = '#submitFm > table > tbody > tr.telecom > td > select:nth-child(2)';
+/** 통신사 select 값 — 망 사업자 글자 (알뜰폰 옵션이 따로 없는 폼용) */
+function carrierLetter(code) {
+    return pickByCarrier(code, {
+        skt: 'S', kt: 'K', lgu: 'L',
+        sktMvno: 'S', ktMvno: 'K', lguMvno: 'L',
+    }) || '';
+}
 
 /**
- * MOIS 간편인증 폼 1개 채우기 (1회분 — 감시 콜백 안에서 반복 호출된다).
- * cfg: { name, birth8, birth6, rrn, phone1, phone2, carrier, agree } - 각 input 셀렉터(null 허용)
+ * OACX(#oacxEmbededContents) 간편인증 폼 채우기 1회분 — 감시 콜백 안에서 반복 호출된다.
+ * 사이트마다 같은 표준 컴포넌트(oacx-ux.js)를 임베드하므로 사이트별 설정 없이
+ * 컴포넌트가 각 칸에 붙여 둔 data-id로 찾는다. 사이트 설정에 따라 일부 칸은 숨겨져 있다.
+ * 컨테이너가 없으면 아무것도 하지 않는다(일반 사이트 오발동 방지).
  */
-function fillMoisForm(profile, cfg) {
-    setValue($(cfg.name), profile.name, 'input');
-    setValue($(cfg.birth8), profile.birth, 'input');
-    setValue($(cfg.birth6), profile.birth.substr(2, 6), 'input');
-    setValue($(cfg.phone1), profile.phone_number.substr(0, 3), 'change');
-    setValue($(cfg.phone2), profile.phone_number.substr(3, 8), 'input');
-
-    const carrierEl = $(cfg.carrier);
-    if (carrierEl) {
-        const letter = pickByCarrier(profile.carrier, {
-            skt: 'S', kt: 'K', lgu: 'L',
-            sktMvno: 'S', ktMvno: 'K', lguMvno: 'L',
+function fillOacx(profile) {
+    const root = $id('oacxEmbededContents');
+    if (!root) {
+        return;
+    }
+    const fill = function (dataId, value, eventType) {
+        root.querySelectorAll('[data-id="' + dataId + '"]').forEach(function (el) {
+            setValue(el, value, eventType);
         });
-        if (letter) {
-            setValue(carrierEl, letter, 'change');
-        }
-    }
+    };
+    const phone = profile.phone_number;
 
-    if (checkOnce($(cfg.agree))) {
-        focusEl($(cfg.rrn)); // 약관 동의 직후 주민등록번호 입력으로 포커스 이동
+    fill('oacx_name', profile.name, 'input');
+    fill('oacx_birth', profile.birth, 'input');
+    fill('oacx_num1', profile.birth.substr(2, 6), 'input');
+    // 통신사: 알뜰폰 옵션(SA/KA/LA)이 있으면 그것을, 없는 폼이면 망 사업자(S/K/L)를 고른다
+    fill('oacx_phone0', pickByCarrier(profile.carrier, {
+        skt: 'S', kt: 'K', lgu: 'L', sktMvno: 'SA', ktMvno: 'KA', lguMvno: 'LA',
+    }) || '', 'change');
+    fill('oacx_phone0', carrierLetter(profile.carrier), 'change');
+    fill('oacx_phone1', phone.substr(0, 3), 'change');
+    fill('oacx_phone2', phone.substr(3, 8), 'input');
+    fill('oacx_phone3', phone.substr(3, 8), 'input'); // 구버전 컴포넌트의 통신사 선택형 전화번호 칸
+
+    // 전체 동의: 신버전 #totalAgree, 구버전 #oacx_total
+    if (checkOnce(root.querySelector('#totalAgree, #oacx_total'))) {
+        // 약관 동의 직후 주민등록번호 뒷자리 입력으로 포커스 이동
+        focusEl(root.querySelector('[data-id="oacx_num2"]'));
     }
 }
 
-/** MOIS 간편인증 폼을 감시하며 자동완성한다. @returns {MutationObserver} */
-function autofillMois(profile, cfg) {
+/** OACX 간편인증 폼을 감시하며 자동완성한다. @returns {MutationObserver} */
+function observeOacx(profile) {
     return observeAndFill(function () {
-        fillMoisForm(profile, cfg);
+        fillOacx(profile);
     });
 }
 
 /**
- * MOIS 사이트 자동완성 실행. cfg에 altPhone1/altPhone2가 있으면
- * 전화번호 셀렉터만 바꿔 한 번 더 채운다(페이지 변형 대응).
- */
-function runMois(profile, cfg) {
-    return observeAndFill(function () {
-        fillMoisForm(profile, cfg);
-        if (cfg.altPhone1 !== undefined || cfg.altPhone2 !== undefined) {
-            fillMoisForm(profile, Object.assign({}, cfg, {
-                phone1: cfg.altPhone1,
-                phone2: cfg.altPhone2,
-            }));
-        }
-    });
-}
-
-/**
- * 모바일 신분증 자동완성 1회분 (정부24 및 미등록 사이트 폴백 공통).
+ * 모바일 신분증 자동완성 1회분 (폴백에서 호출 — 정부24 포함).
  * #name 하나만으로는 절대 동작하지 않는다 — 일반 사이트의 이름 입력칸 오발동 방지를 위해
  * 시그니처(#name + #telno + #allAgree 동시 존재)가 갖춰졌을 때만 채운다.
  */
@@ -321,125 +307,18 @@ function fillMobileId(profile) {
     checkOnce(agreeEl);
 }
 
-/** 모바일 신분증 폼을 감시하며 자동완성한다. */
-function observeMobileId(profile) {
-    return observeAndFill(function () {
-        fillMobileId(profile);
+/** 범정부 마이데이터 (OACX가 아닌 자체 폼) */
+function handleOnMyData(profile) {
+    log('범정부 마이데이터');
+    observeAndFill(function () {
+        setValue($('#userNm'), profile.name, 'input');
+        setValue($('#birthday'), profile.birth, 'input');
+        setValue($('#USR_PHONE_0'), carrierLetter(profile.carrier), 'change');
+        setValue($('#USR_PHONE_1'), profile.phone_number.substr(0, 3), 'change');
+        setValue($('#USR_PHONE_2'), profile.phone_number.substr(3, 8), 'input');
+        checkOnce($('#total_chk'));
     });
 }
-
-/**
- * MOIS 간편인증 사이트 설정 테이블.
- * 핸들러 로직이 동일하고 셀렉터만 다른 사이트들을 데이터로 관리한다.
- */
-const MOIS_SITES = {
-    'efamily.scourt.go.kr': { // 가족관계등록시스템
-        name: null, birth8: null, birth6: null, rrn: null,
-        phone1: oacxPhone1, phone2: oacxPhone2,
-        carrier: OACX + ' > li.telecom > div.ul-td > select.one-third',
-        agree: '#totalAgree',
-    },
-    'www.efine.go.kr': { // 교통민원24
-        name: '#oacx_name', birth8: null, birth6: '#oacx_num1', rrn: '#oacx_num2',
-        phone1: submitFmPhone1, phone2: '#oacx_phone3',
-        altPhone1: '#oacx_phone1', altPhone2: '#oacx_phone2',
-        carrier: submitFmCarrier, agree: '#oacx_total',
-    },
-    'www.egroup.go.kr': { // 기업집단포털
-        name: oacxName, birth8: oacxBirth8, birth6: null, rrn: null,
-        phone1: oacxPhone1, phone2: oacxPhone2, carrier: oacxCarrier, agree: '#policy4',
-    },
-    'www.icl.go.kr': { // 학자금상환 시스템
-        name: '#oacx_name', birth8: '#oacx_birth', birth6: null, rrn: null,
-        phone1: '#submitFm > table > tbody > tr:nth-child(4) > td > select:nth-child(2)',
-        phone2: '#oacx_phone3',
-        carrier: '#submitFm > table > tbody > tr:nth-child(4) > td > select:nth-child(1)',
-        agree: '#oacx_total',
-    },
-    'minwon.moj.go.kr': { // 법무부 온라인민원서비스
-        name: oacxName, birth8: oacxBirth8, birth6: null, rrn: null,
-        phone1: oacxPhone1, phone2: oacxPhone2, carrier: oacxCarrier4, agree: '#totalAgree',
-    },
-    'www.kosaf.go.kr': { // 한국장학재단
-        name: oacxName, birth8: null, birth6: oacxBirth6, rrn: oacxRrn,
-        phone1: oacxPhone1, phone2: oacxPhone2, carrier: oacxCarrier4, agree: '#totalAgree',
-    },
-    'www.epost.go.kr': { // 인터넷우체국
-        name: '#oacx_name', birth8: '#oacx_birth', birth6: null, rrn: null,
-        phone1: '#oacx_phone1', phone2: '#oacx_phone2',
-        altPhone1: submitFmPhone1, altPhone2: '#oacx_phone3',
-        carrier: submitFmCarrier, agree: '#oacx_total',
-    },
-    'www.epeople.go.kr': { // 국민신문고
-        name: '#oacx_name', birth8: null, birth6: '#oacx_num1', rrn: '#oacx_num2',
-        phone1: '#oacx_phone1', phone2: '#oacx_phone2',
-        altPhone1: submitFmPhone1, altPhone2: '#oacx_phone3',
-        carrier: submitFmCarrier, agree: '#oacx_total',
-    },
-    'cert.mma.go.kr': { // 병무민원
-        name: null, birth8: null, birth6: null, rrn: null,
-        phone1: oacxPhone1, phone2: oacxPhone2, carrier: oacxCarrier, agree: '#totalAgree',
-    },
-    'www.nfqs.go.kr': { // 국립수산물품질관리원
-        name: '#oacx_name', birth8: '#oacx_birth', birth6: null, rrn: null,
-        phone1: '#oacx_phone1', phone2: '#oacx_phone2',
-        altPhone1: submitFmPhone1, altPhone2: '#oacx_phone3',
-        carrier: submitFmCarrier, agree: '#oacx_policy3',
-    },
-    'datalab.nts.go.kr': { // 국세통계센터시스템
-        name: oacxName, birth8: oacxBirth8, birth6: null, rrn: null,
-        phone1: oacxPhone1, phone2: oacxPhone2, carrier: oacxCarrier, agree: '#totalAgree',
-    },
-    'www.4insure.or.kr': { // 4대사회보험정보연계센터
-        name: oacxName, birth8: null, birth6: oacxBirth6, rrn: oacxRrn,
-        phone1: oacxPhone1, phone2: oacxPhone2, carrier: oacxCarrier, agree: '#totalAgree',
-    },
-    'www.animal.go.kr': { // 동물보호관리 시스템
-        name: oacxName, birth8: oacxBirth8, birth6: null, rrn: null,
-        phone1: oacxPhone1, phone2: oacxPhone2, carrier: oacxCarrier, agree: '#policy4',
-    },
-    'egdrs.scourt.go.kr': { // 전자후견등기 시스템
-        name: null, birth8: null, birth6: null, rrn: oacxRrn,
-        phone1: oacxPhone1None, phone2: oacxPhone2, carrier: oacxCarrier, agree: '#totalAgree',
-    },
-    'www.kics.go.kr': { // 형사사법포털
-        name: oacxName, birth8: null, birth6: oacxBirth6, rrn: oacxRrn,
-        phone1: oacxPhone1None, phone2: oacxPhone2, carrier: oacxCarrier, agree: '#totalAgree',
-    },
-    'www.e-health.go.kr': { // 공공보건포털
-        name: oacxName, birth8: null, birth6: oacxBirth6, rrn: oacxRrn,
-        phone1: oacxPhone1None, phone2: oacxPhone2, carrier: oacxCarrier, agree: '#totalAgree',
-    },
-    'www.eshare.go.kr': { // 공유누리
-        name: '#oacx_name', birth8: '#oacx_birth', birth6: null, rrn: null,
-        phone1: '#oacx_phone1', phone2: '#oacx_phone2',
-        carrier: submitFmCarrier, agree: '#oacx_policy3',
-    },
-    'etax.seoul.go.kr': { // 서울특별시 전자고지납부시스템(ETAX)
-        name: oacxName, birth8: oacxBirth8, birth6: null, rrn: null,
-        phone1: oacxPhone1None, phone2: oacxPhone2, carrier: oacxCarrier, agree: '#totalAgree',
-    },
-    'www.wetax.go.kr': { // 위택스
-        name: oacxName, birth8: oacxBirth8, birth6: null, rrn: null,
-        phone1: oacxPhone1None, phone2: oacxPhone2, carrier: oacxCarrier, agree: '#totalAgree',
-    },
-    'cartax.seoul.go.kr': { // 서울특별시 교통위반단속조회 서비스
-        name: '#oacx_name', birth8: null, birth6: '#oacx_num1', rrn: '#oacx_num2',
-        phone1: '#oacx_phone1', phone2: '#oacx_phone2',
-        carrier: submitFmCarrier, agree: '#oacx_total',
-    },
-    'www.patent.go.kr': { // 특허로
-        name: '#oacx_name', birth8: null, birth6: '#oacx_num1', rrn: '#oacx_num2',
-        phone1: '#oacx_phone1', phone2: '#oacx_phone2',
-        altPhone1: '#oacx_phone1', altPhone2: '#oacx_phone3',
-        carrier: submitFmCarrier, agree: '#oacx_total',
-    },
-    'www.onmydata.go.kr': { // 범정부 마이데이터
-        name: '#userNm', birth8: '#birthday', birth6: null, rrn: null,
-        phone1: '#USR_PHONE_1', phone2: '#USR_PHONE_2',
-        carrier: '#USR_PHONE_0', agree: '#total_chk',
-    },
-};
 
 /* ============================================================
  * 통신사 / 결제 / 특수 사이트 핸들러
@@ -977,51 +856,16 @@ function handleInicis(profile) {
     focusEl($id('code'));
 }
 
-/** 정부24 */
-function handleGov(profile) {
-    log('정부24');
-
-    // 간편인증
-    runMois(profile, {
-        name: oacxName, birth8: oacxBirth8, birth6: null, rrn: null,
-        phone1: oacxPhone1, phone2: oacxPhone2, carrier: oacxCarrier, agree: '#totalAgree',
-    });
-
-    // 모바일 신분증
-    observeMobileId(profile);
-}
-
 /** 행정안전부 'Any-ID' 간편 로그인 서비스 */
 function handleAnyId(profile) {
     log('행정안전부 ‘Any-ID’ 간편 로그인 서비스');
 
-    // PC
-    autofillMois(profile, {
-        name: oacxName, birth8: '#oacx_birth', birth6: oacxBirth6, rrn: oacxRrn,
-        phone1: oacxPhone1, phone2: oacxPhone2, carrier: oacxCarrier, agree: '#totalAgree',
-    });
-
-    // Mobile
-    const mobileBase = '#oacxEmbededContents > div.mobileView > section > ul.userInfo';
-    const mobileCfg = {
-        name: mobileBase + ' > li:nth-child(1) > div.ul-td > input[type=text]',
-        birth8: null,
-        birth6: mobileBase + ' > li.oacx-ssn > div.ul-td > input[type=text]:nth-child(1)',
-        rrn: mobileBase + ' > li.oacx-ssn > div.ul-td > input[type=password]:nth-child(2)',
-        phone1: mobileBase + ' > li:nth-child(4) > div.ul-td > select:nth-child(2)',
-        phone2: mobileBase + ' > li:nth-child(4) > div.ul-td > input',
-        carrier: mobileBase + ' > li:nth-child(4) > div.ul-td > select.one-third.mr15',
-        agree: null,
-    };
-
+    // Mobile: 인증기관을 고르면 뜨는 안내창을 닫는다
     observeAndFill(function (stop) {
         const provider = $('#oacxEmbededContents > div.mobileView > section > ul.providerInfo > li > a');
-        // 인증기관 선택완료시
         if (provider && !provider.title.includes('인증기관 선택')) {
-            const run = autofillMois(profile, mobileCfg);
             stop();
             setTimeout(function () {
-                run.disconnect();
                 clickEl($('#oacxEmbededContents > div.alertArea > div > div.btnArea > button'));
             }, 700);
         }
@@ -1037,13 +881,6 @@ function handleYebigun(profile) {
         setValue($('#name'), profile.name);
         setValue($('#reg_no_first'), profile.birth.substr(2, 6));
     }
-
-    runMois(profile, {
-        name: '#oacx_name', birth8: null, birth6: '#oacx_num1', rrn: '#oacx_num2',
-        phone1: '#oacx_phone1', phone2: '#oacx_phone2',
-        altPhone1: submitFmPhone1, altPhone2: '#oacx_phone3',
-        carrier: submitFmCarrier, agree: '#oacx_total',
-    });
 }
 
 /** 홈택스 */
@@ -1058,12 +895,6 @@ function handleHometax(profile) {
         if (checkOnce($('#ukInfoYn_input_0'))) {
             focusEl($('#iptUserJuminNo2')); // 주민등록번호 입력 포커스
         }
-    });
-
-    // 간편인증
-    runMois(profile, {
-        name: oacxName, birth8: oacxBirth8, birth6: null, rrn: null,
-        phone1: oacxPhone1, phone2: oacxPhone2, carrier: oacxCarrier, agree: '#totalAgree',
     });
 }
 
@@ -1093,11 +924,6 @@ function handleJuminegov(profile) {
             focusEl($('#certIino2'));
         }
     });
-
-    runMois(profile, {
-        name: null, birth8: null, birth6: null, rrn: null,
-        phone1: null, phone2: null, carrier: submitFmCarrier, agree: '#oacx_total',
-    });
 }
 
 /** LH청약센터 */
@@ -1105,30 +931,13 @@ function handleLh(profile) {
     log('LH청약센터');
 
     observeAndFill(function () {
-        // 토스인증서 / KB국민인증서
-        const nameInputs = ['#toss_userName', '#kb_userName'];
-        // 공동인증서 / 금융인증서 / 토스인증서 / KB국민인증서
-        const birthDateInputs = ['#cert0_type0_num0', '#cert1_type0_num0', '#toss_ihidnum01', '#kb_ihidnum01'];
-        const phone1Inputs = ['#toss_userPhone01', '#kb_userPhone01'];
-        const phone2Inputs = ['#toss_userPhone02', '#kb_userPhone02'];
-        const phone3Inputs = ['#toss_userPhone03', '#kb_userPhone03'];
-        const koreanInputs = ['#radio_cert0_type0', '#radio_cert1_type0', '#toss_crtfTpCd01', '#kb_crtfTpCd01'];
-        const foreignerInputs = ['#radio_cert0_type2', '#radio_cert1_type2', '#toss_crtfTpCd02', '#kb_crtfTpCd02'];
+        // 공동인증서 / 금융인증서
+        const birthDateInputs = ['#cert0_type0_num0', '#cert1_type0_num0'];
+        const koreanInputs = ['#radio_cert0_type0', '#radio_cert1_type0'];
+        const foreignerInputs = ['#radio_cert0_type2', '#radio_cert1_type2'];
 
-        nameInputs.forEach(function (sel) {
-            setValue($(sel), profile.name);
-        });
         birthDateInputs.forEach(function (sel) {
             setValue($(sel), profile.birth.substr(2, 6));
-        });
-        phone1Inputs.forEach(function (sel) {
-            setValue($(sel), profile.phone_number.substring(0, 3));
-        });
-        phone2Inputs.forEach(function (sel) {
-            setValue($(sel), profile.phone_number.substring(3, 7));
-        });
-        phone3Inputs.forEach(function (sel) {
-            setValue($(sel), profile.phone_number.substring(7, 11));
         });
 
         // 내/외국인
@@ -1247,15 +1056,7 @@ function handleSpayKcp(profile) {
  * 저장된 개인정보를 잘못 입력하는 오발동을 막기 위함.
  */
 function handleFallback(profile) {
-    const cfg = {
-        name: oacxName, birth8: oacxBirth8, birth6: oacxBirth6, rrn: oacxRrn,
-        phone1: oacxPhone1None, phone2: oacxPhone2, carrier: oacxCarrier, agree: '#totalAgree',
-    };
     observeAndFill(function () {
-        // MOIS 간편인증: 표준 임베드 컨테이너가 실존할 때만
-        if ($('#oacxEmbededContents')) {
-            fillMoisForm(profile, cfg);
-        }
         // 모바일 신분증: 시그니처(#name+#telno+#allAgree) 충족 시에만 (fillMobileId 내부에서 판정)
         fillMobileId(profile);
     });
@@ -1274,7 +1075,6 @@ const SITE_HANDLERS = {
     'wauth.teledit.com': handleTeledit,
     'auth.mobilians.co.kr': handleMobilians,
     'kssa.inicis.com': handleInicis,
-    'www.gov.kr': handleGov,
     'easysign.anyid.go.kr': handleAnyId,
     'www.yebigun1.mil.kr': handleYebigun,
     'nip.kdca.go.kr': handleKdca,
@@ -1285,14 +1085,18 @@ const SITE_HANDLERS = {
     'pay.toss.im': handleToss,
     'kr.mpay.samsung.com': handleSamsungPay,
     'spay.kcp.co.kr': handleSpayKcp,
+    'www.onmydata.go.kr': handleOnMyData,
 };
 
 /**
  * 현재 사이트에 맞는 자동완성을 실행한다.
- * 우선순위: 전용 핸들러 → 홈택스(부분일치) → MOIS 테이블 → 미등록 폴백
+ * 우선순위: 전용 핸들러 → 홈택스(부분일치) → 폴백(OACX 간편인증·모바일 신분증 범용 인식)
  */
 function dispatch(profile) {
     const host = window.location.hostname;
+
+    // OACX 간편인증은 전용 핸들러 유무와 무관하게 항상 인식한다 (컨테이너가 없으면 아무것도 안 함)
+    observeOacx(profile);
 
     const handler = SITE_HANDLERS[host];
     if (handler) {
@@ -1302,12 +1106,6 @@ function dispatch(profile) {
 
     if (host.includes('hometax.go.kr')) {
         handleHometax(profile);
-        return;
-    }
-
-    const moisCfg = MOIS_SITES[host];
-    if (moisCfg) {
-        runMois(profile, moisCfg);
         return;
     }
 
