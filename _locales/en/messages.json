@@ -233,7 +233,7 @@
         "description": ""
     },
     "trusted_sites_empty": {
-        "message": "No trusted sites yet. They are added when you choose \"Always allow this site\" on the banner.",
+        "message": "No allowed sites yet. On a site that is not built in, choose \"Always allow this site\" on the banner to add it.",
         "description": ""
     },
     "remove": {
@@ -255,5 +255,38 @@
     "delete": {
         "message": "Delete",
         "description": ""
+    },
+    "builtin_sites": {
+        "message": "Built-in sites",
+        "description": ""
+    },
+    "user_sites": {
+        "message": "Sites you allowed",
+        "description": ""
+    },
+    "group_phone": {
+        "message": "Mobile phone verification",
+        "description": ""
+    },
+    "group_gov": {
+        "message": "Government simple authentication",
+        "description": ""
+    },
+    "group_pay": {
+        "message": "Payments and banking",
+        "description": ""
+    },
+    "group_private": {
+        "message": "Private-sector sites",
+        "description": ""
+    },
+    "site_count": {
+        "message": "$COUNT$ sites",
+        "description": "",
+        "placeholders": {
+            "count": {
+                "content": "$1"
+            }
+        }
     }
 }

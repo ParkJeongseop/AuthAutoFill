@@ -993,9 +993,9 @@ function handleSpayKcp(profile) {
  * 반드시 시그니처를 먼저 확인한다 — 일반 사이트의 폼(회원가입, 문의 등)에
  * 저장된 개인정보를 잘못 입력하는 오발동을 막기 위함.
  */
-function handleFallback(profile, data) {
+function handleFallback(profile, data, preTrusted) {
     const host = window.location.hostname;
-    let trusted = !!data.trustAllDomains || (data.trustedDomains || []).includes(host);
+    let trusted = !!preTrusted || !!data.trustAllDomains || (data.trustedDomains || []).includes(host);
     let asked = false;
     const fill = function () {
         fillOacx(profile);
@@ -1116,23 +1116,33 @@ const SITE_HANDLERS = {
 /**
  * 현재 사이트에 맞는 자동완성을 실행한다.
  * 우선순위: 전용 핸들러 → 홈택스(하위 도메인 포함) → 폴백(OACX 간편인증·모바일 신분증 범용 인식)
- * 등록된 사이트는 확인 없이 채우고, 그 외 사이트의 폴백은 사용자가 신뢰한 도메인에서만 채운다.
- * @param {object} data - storage.sync 전체 (trustAllDomains, trustedDomains 참조)
+ * 기본 지원 사이트(common.js BUILTIN_SITE_GROUPS)는 확인 없이 채우되 사용자가 끈 묶음은 건너뛰고,
+ * 그 외 사이트의 폴백은 사용자가 신뢰한 도메인에서만 채운다.
+ * @param {object} data - storage.sync 전체 (disabledGroups, trustAllDomains, trustedDomains 참조)
  */
 function dispatch(profile, data) {
     const host = window.location.hostname;
     // 부분일치(includes)는 hometax.go.kr.evil.com 같은 도메인도 통과시키므로 접미사로 비교한다
     const isHometax = host === 'hometax.go.kr' || host.endsWith('.hometax.go.kr');
     const handler = SITE_HANDLERS[host] || (isHometax ? handleHometax : null);
+    const group = builtinGroupOf(host);
 
+    if (!group && !handler) {
+        handleFallback(profile, data);
+        return;
+    }
+    if (group && (data.disabledGroups || []).includes(group.id)) {
+        log('사용자가 끈 사이트 묶음: ' + group.id);
+        return;
+    }
     if (handler) {
-        // 등록된 사이트는 OACX 간편인증도 함께 인식한다 (컨테이너가 없으면 아무것도 안 함)
+        // 전용 핸들러가 있는 사이트는 OACX 간편인증도 함께 인식한다 (컨테이너가 없으면 아무것도 안 함)
         observeOacx(profile);
         handler(profile);
         return;
     }
-
-    handleFallback(profile, data);
+    // 전용 핸들러 없이 범용 인식으로 채우는 기본 지원 사이트 — 확인 없이 폴백 실행
+    handleFallback(profile, data, true);
 }
 
 /* ============================================================

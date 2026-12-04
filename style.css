@@ -441,3 +441,24 @@ button {
 .btn-primary:hover {
     filter: brightness(0.95);
 }
+
+/* 기본 지원 사이트 묶음 */
+.group-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.group-info summary {
+    cursor: pointer;
+}
+
+#groupsUL .row > .icon {
+    align-self: flex-start;
+    margin-top: 2px;
+    color: var(--sub);
+}
+
+#groupsUL .row > .switch {
+    align-self: flex-start;
+    margin-top: 2px;
+}

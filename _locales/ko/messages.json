@@ -233,7 +233,7 @@
         "description": ""
     },
     "trusted_sites_empty": {
-        "message": "등록된 사이트가 없습니다. 배너에서 \"이 사이트 항상 허용\"을 누르면 추가됩니다.",
+        "message": "허용한 사이트가 없습니다. 기본 지원 사이트가 아닌 곳에서 배너의 \"이 사이트 항상 허용\"을 누르면 추가됩니다.",
         "description": ""
     },
     "remove": {
@@ -255,5 +255,38 @@
     "delete": {
         "message": "삭제",
         "description": ""
+    },
+    "builtin_sites": {
+        "message": "기본 지원 사이트",
+        "description": ""
+    },
+    "user_sites": {
+        "message": "내가 허용한 사이트",
+        "description": ""
+    },
+    "group_phone": {
+        "message": "휴대폰 본인인증",
+        "description": ""
+    },
+    "group_gov": {
+        "message": "정부·공공 간편인증",
+        "description": ""
+    },
+    "group_pay": {
+        "message": "간편결제·금융",
+        "description": ""
+    },
+    "group_private": {
+        "message": "민간 사이트",
+        "description": ""
+    },
+    "site_count": {
+        "message": "$COUNT$개 사이트",
+        "description": "",
+        "placeholders": {
+            "count": {
+                "content": "$1"
+            }
+        }
     }
 }

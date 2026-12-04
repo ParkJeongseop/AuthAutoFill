@@ -6,8 +6,8 @@
  * ============================================================ */
 
 /** i18n 메시지 */
-function t(key) {
-    return browserAPI.i18n.getMessage(key);
+function t(key, arg) {
+    return browserAPI.i18n.getMessage(key, arg);
 }
 
 /** 요소 생성 (text는 textContent로 넣어 사용자 입력 XSS를 방지) */
@@ -24,6 +24,11 @@ function el(tag, className, text) {
 const ICONS = {
     trash: 'M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3',
     x: 'M18 6 6 18M6 6l12 12',
+    // 기본 지원 묶음 (BUILTIN_SITE_GROUPS의 id)
+    phone: 'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2',
+    gov: 'M3 21h18M5 21V10M19 21V10M9 21v-6h6v6M3 10l9-6 9 6z',
+    pay: 'M3 6h18v12H3zM3 10h18',
+    private: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
 };
 
 function icon(name) {
@@ -122,7 +127,8 @@ const I18N_TEXT = {
     profiles_empty: 'profiles_empty',
     add_new_profile_btn: 'add_new_profile',
     add_new_profile_title: 'add_new_profile',
-    trusted_sites_title: 'trusted_sites',
+    builtin_sites_title: 'builtin_sites',
+    trusted_sites_title: 'user_sites',
     trust_all_label: 'trust_all_label',
     trust_all_warning: 'trust_all_warning',
     name_label: 'name_label',
@@ -435,9 +441,53 @@ window.onload = function () {
         browserAPI.storage.sync.set({ trustAllDomains: this.checked }, renderTrusted);
     });
     renderTrusted();
+    renderGroups();
 
     i18n();
 };
+
+/* ----- 기본 지원 사이트 묶음 ----- */
+
+/** 묶음별 켜기/끄기 스위치를 그린다. 끈 묶음의 id만 disabledGroups에 저장한다. */
+function renderGroups() {
+    browserAPI.storage.sync.get(function (data) {
+        const disabled = data.disabledGroups || [];
+        const ul = document.getElementById('groupsUL');
+        ul.textContent = '';
+
+        BUILTIN_SITE_GROUPS.forEach(function (group) {
+            const li = el('li', 'row');
+            li.appendChild(icon(group.id));
+
+            const info = el('div', 'group-info');
+            info.appendChild(el('div', '', t('group_' + group.id)));
+            // 어떤 도메인이 들어 있는지 펼쳐 볼 수 있다
+            const details = el('details', 'sub');
+            details.appendChild(el('summary', '', t('site_count', String(group.hosts.length))));
+            group.hosts.forEach(function (host) {
+                details.appendChild(el('div', '', host));
+            });
+            info.appendChild(details);
+            li.appendChild(info);
+
+            const sw = el('label', 'switch');
+            const input = el('input');
+            input.type = 'checkbox';
+            input.checked = !disabled.includes(group.id);
+            input.setAttribute('aria-label', t('group_' + group.id));
+            input.addEventListener('change', function () {
+                browserAPI.storage.sync.get(function (cur) {
+                    const rest = (cur.disabledGroups || []).filter(function (id) { return id !== group.id; });
+                    browserAPI.storage.sync.set({ disabledGroups: input.checked ? rest : rest.concat(group.id) });
+                });
+            });
+            sw.appendChild(input);
+            sw.appendChild(el('span', 'slider'));
+            li.appendChild(sw);
+            ul.appendChild(li);
+        });
+    });
+}
 
 /* ----- 신뢰하는 사이트 ----- */
 
