@@ -3,6 +3,8 @@
 
 A browser extension that autofills identity verification services in South Korea
 
+한국어 | [English](./README.en.md)
+
 ## 설치
 <a href="https://chrome.google.com/webstore/detail/auth-autofill/picheccdgiofpnkjbkekgkcighblblem" target="_blank"><img src="https://imgur.com/3C4iKO0.png" width="64" height="64"></a>
 <a href="https://store.whale.naver.com/detail/ncfnbaompehfhemgcpfkokcecnmohigo" target="_blank"><img src="https://i.imgur.com/9jjV1z7.png" width="64" height="64"></a>
@@ -13,10 +15,15 @@ A browser extension that autofills identity verification services in South Korea
 <a href="https://play.google.com/store/apps/details?id=com.parkjeongseop.authautofill.samsung" target="_blank"><img src="./publish/img/samsung-internet.png" width="64" height="64"></a>
 
 ## 서비스 소개
-![소개이미지](./publish/img/AuthAutofillScreen3.0.png)
+![프로필](./publish/img/AuthAutofillScreen_profiles.png)
+![지원 사이트](./publish/img/AuthAutofillScreen_sites.png)
+![자동완성 확인 배너](./publish/img/AuthAutofillScreen_banner.png)
+
 휴대폰인증하려면 인증 팝업창이 뜨고 최소 수번의 클릭과 입력이 필요한데 이를 아이디,패스워드 자동완성처럼 자동으로 미리 저장된 정보를 입력해주는 확장프로그램입니다.
 
 이름, 휴대폰번호, 내외국인유무, 사용중인 통신사, 생년월일, 선호 인증방식(SMS인증, 통신사앱인증 등) 등을 미리 저장하여 자동완성 프로필을 생성해둔 뒤 휴대전화 인증을 진행할 때 사용자는 자동완성 프로필중 하나를 선택하거나 기본프로필로 자동완성되어 보안문자(CAPTCHA)만을 입력후 SMS인증번호를 입력함으로서 간편하게 이용할 수 있도록 도와주는 브라우저 확장 프로그램
+
+기본 지원 사이트는 팝업의 "사이트" 탭에서 묶음별로 켜고 끌 수 있습니다. 목록에 없는 사이트에서는 자동완성 전에 먼저 확인 배너를 띄우며, "이번만" 또는 "이 사이트 항상 허용"을 선택한 경우에만 정보를 입력합니다.
 
 이용자의 개인정보는 서버로 수집되지않으며, 브라우저 저장공간내에 안전하게 저장됩니다.
 
