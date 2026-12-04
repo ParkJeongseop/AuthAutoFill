@@ -85,6 +85,11 @@ function $id(id) {
     return id ? document.getElementById(id) : null;
 }
 
+/** 요소가 화면에 보이는지 (display:none이면 false) */
+function isShown(element) {
+    return !!element && element.getClientRects().length > 0;
+}
+
 /** 요소에 이벤트 발생 (요소가 없으면 무시) */
 function fire(element, eventType) {
     if (element) {
@@ -398,101 +403,51 @@ function handleSiren24(profile) {
             skt: 1, kt: 2, lgu: 3, sktMvno: 4, ktMvno: 5, lguMvno: 6,
         });
         clickEl($('body > div.container > section > div > ul > li:nth-child(' + idx + ') > button'));
-    } else if (path.includes('/pcc_V3_j30_certHpTi00.jsp')) {
+    } else if (/\/pcc_V3_j30_certHp(Mvno)?Ti00\.jsp/.test(path)) { // 인증방식 선택페이지 (알뜰폰은 Mvno가 붙는다)
         if (profile.way === WAY.SMS) {
-            clickEl($('body > div.container > section > div > ul > li:nth-child(3) > button'));
+            // PC는 PASS·QR·SMS, 모바일은 PASS·SMS — SMS는 항상 마지막
+            clickEl($('body > div.container > section > div > ul > li:last-child > button'));
         } else if (profile.way === WAY.PASS) {
             clickEl($('body > div.container > section > div > ul > li:nth-child(1) > button'));
         }
         clickEl($('#check_txt')); // 약관 동의
         clickEl($('body > div.container > section > div > div > button')); // 다음 버튼
-    } else if (path.includes('/pcc_V3_j30_certHpTi01.jsp')) {
+    } else if (path.includes('/pcc_V3_j30_certHpTi03_api.jsp')) {
+        // 인증번호 입력페이지
+        focusEl($id('codeSms'));
+    } else if ($id('userName')) { // 입력페이지 — 경로명이 통신사·방식마다 달라 구조로 판별 (PASS 인증은 주민번호 칸이 없다)
         setValue($id('userName'), profile.name);
-        clickEl($('body > div.container.h830 > section > div > div.group_smsway > button'));
+        clickEl($('section > div > div.group_smsway > button'));
         setValue($id('myNum1'), profile.birth.substr(2, 6));
         setValue($id('myNum2'), getRrnGenderNum(profile.birth, profile.gender, profile.foreigner), 'keyup');
         setValue($id('mobileNo'), profile.phone_number, 'keyup');
         focusEl($id('captchaInput'));
-    } else if (path.includes('/pcc_V3_j30_certHpTiApp01.jsp')) { // PASS 인증
-        setValue($id('userName'), profile.name);
-        clickEl($('body > div.container > section > div > div.group_smsway > button'));
-        setValue($id('mobileNo'), profile.phone_number, 'keyup');
-        focusEl($id('captchaInput'));
-    } else if (path.includes('/pcc_V3_j30_certHpTi03_api.jsp')) {
-        // 인증번호 입력페이지
-        focusEl($id('codeSms'));
     }
 }
 
 /** 코리아크레딧뷰로 */
 function handleOkName(profile) {
     log('코리아크레딧뷰로');
-    const isPC = !window.location.pathname.includes('MCommonSvl');
 
-    if (!isPC) { // 모바일
-        if ($('#sms_auth') && !$('#nm')) { // 인증방식 선택 페이지
-            if (profile.way === WAY.SMS) {
-                clickEl($('#sms_auth'));
-            } else if (profile.way === WAY.PASS) {
-                clickEl($('#push_auth'));
-            }
-        } else {
-            setValue($id('nm'), profile.name);
-            if ($id('ssn6')) {
-                setValue($id('ssn6'), profile.birth.substr(2, 6));
-                setValue($id('ssn1'), getRrnGenderNum(profile.birth, profile.gender, profile.foreigner));
-            }
-            setValue($id('mbphn_no'), profile.phone_number);
-            focusEl($id('captchaCode'));
-        }
-    } else if ($('#ct > form > fieldset > ul.agency_select__items')) { // 통신사 선택페이지
-        log('통신사 선택페이지');
-        const carrierBtn = pickByCarrier(profile.carrier, {
-            skt: 'agency-skt', kt: 'agency-kt', lgu: 'agency-lgu',
-            sktMvno: 'agency-and', ktMvno: 'agency-and', lguMvno: 'agency-and',
+    // PASS 표준창 — PC(CommonSvl)·모바일(MCommonSvl) 구조 동일, 단계마다 페이지가 바뀐다
+    if ($('ul.tel_list')) { // 통신사 선택페이지
+        const idx = pickByCarrier(profile.carrier, {
+            skt: 1, kt: 2, lgu: 3, sktMvno: 4, ktMvno: 5, lguMvno: 6,
         });
-        clickEl($id(carrierBtn));
-        if (carrierBtn === 'agency-and') {
-            const mvnoSel = pickByCarrier(profile.carrier, {
-                sktMvno: 'ul > li:nth-child(1) > div.licensee_title > a > label',
-                ktMvno: 'ul > li:nth-child(2) > div.licensee_title > a > label',
-                lguMvno: 'ul > li:nth-child(3) > div.licensee_title > a > label',
-            });
-            clickEl($(mvnoSel));
-            clickEl($('#mvnoCheck'));
-        }
-        // 약관 동의
-        clickEl($('#ct > form > fieldset > ul.agreelist.all > li > span > label:nth-child(2)'));
-        // 인증하기 버튼
-        clickEl($('#btnPass'));
-    } else if ($id('nm')) {
-        if (profile.way === WAY.SMS) {
-            const onTab = $('#header > ul > li.on');
-            if (onTab && onTab.innerText !== '문자(SMS)로 인증') { // sms 아닐때
-                clickEl($id('sms_auth'));
-            } else {
-                setValue($id('nm'), profile.name);
-                setValue($id('ssn6'), profile.birth.substr(2, 6));
-                setValue($id('ssn1'), getRrnGenderNum(profile.birth, profile.gender, profile.foreigner));
-                setValue($id('mbphn_no'), profile.phone_number);
-                focusEl($id('nm'));
-                focusEl($id('ssn6'));
-                focusEl($id('ssn1'));
-                focusEl($id('mbphn_no'));
-                focusEl($id('captchaCode'));
-            }
-        } else if (profile.way === WAY.PASS) {
-            const onTab = $('#header > ul > li.on');
-            if (onTab && onTab.innerText !== 'PASS로 인증하기') { // PASS 아닐때
-                clickEl($id('qr_auth'));
-            } else {
-                setValue($id('nm'), profile.name);
-                setValue($id('mbphn_no'), profile.phone_number);
-                focusEl($id('nm'));
-                focusEl($id('mbphn_no'));
-                focusEl($id('captchaCode'));
-            }
-        }
+        clickEl($('ul.tel_list > li:nth-child(' + idx + ') > button'));
+    } else if ($('ul.cert_list')) { // 인증방식 선택페이지 (PASS는 항상 처음, SMS는 항상 마지막)
+        const way = profile.way === WAY.SMS ? 'last-child' : 'first-child';
+        clickEl($('ul.cert_list > li:' + way + ' > button'));
+        clickEl($id('mobileCertAgree')); // 약관 동의
+        clickEl($id('btnMobileCertStart')); // 다음 버튼
+    } else if ($id('nm')) { // 입력페이지 (PASS 인증은 주민번호 칸이 없다)
+        setValue($id('nm'), profile.name);
+        clickEl($('.group_smsway > button.btnUserName'));
+        setValue($id('ssn6'), profile.birth.substr(2, 6));
+        // 이벤트가 있어야 다음 단계가 열린다 (주민번호: input → 휴대폰번호 칸, 휴대폰번호: keyup → 보안문자/확인 버튼)
+        setValue($id('ssn1'), getRrnGenderNum(profile.birth, profile.gender, profile.foreigner), 'input');
+        setValue($id('mbphn_no'), profile.phone_number, 'keyup');
+        focusEl($id('captchaCode'));
     } else if ($id('usr_cert_no')) {
         // 인증번호 입력페이지
         focusEl($id('usr_cert_no'));
@@ -635,7 +590,7 @@ function handleKcpCert(profile) {
         clickEl($id(carrierBtn));
     } else if (path.includes('/authMethodSelect.do')) { // 인증 방식 선택페이지
         if (profile.way === WAY.SMS) {
-            clickEl($('#obj_form > section > div > ul > li:nth-child(3)'));
+            clickEl($('#obj_form > section > div > ul > li:last-child')); // SMS는 항상 마지막 (모바일은 QR 없음)
         } else if (profile.way === WAY.PASS) {
             clickEl($('#obj_form > section > div > ul > li:nth-child(1)'));
         }
@@ -733,107 +688,90 @@ function handleGoogle(profile) {
 function handleTeledit(profile) {
     log('다날');
 
-    const agencyId = pickByCarrier(profile.carrier, {
-        skt: 'agency-sk', kt: 'agency-kt', lgu: 'agency-lgu',
-        sktMvno: 'agency-and', ktMvno: 'agency-and', lguMvno: 'agency-and',
+    // PASS 표준창 (한 페이지에 통신사 → 인증방식 → 입력 화면이 모두 들어 있고, 보이는 화면만 바뀐다)
+    // 통신사 버튼은 SKT·KT·LGU+·SKT알뜰·KT알뜰·LGU알뜰 순서
+    const idx = pickByCarrier(profile.carrier, {
+        skt: 0, kt: 1, lgu: 2, sktMvno: 3, ktMvno: 4, lguMvno: 5,
     });
-    clickEl($id(agencyId));
+    // 인증 방식: PASS는 항상 처음, SMS는 항상 마지막
+    const way = profile.way === WAY.SMS ? 'last-child' : 'first-child';
 
-    if (isMVNO(profile.carrier)) {
-        const mvnoSel = pickByCarrier(profile.carrier, {
-            sktMvno: '#layerPopupMvno > div.layer-pop > form > div.pop-con_02 > ul > li.first-item > div.licensee_title > a > label',
-            ktMvno: '#layerPopupMvno > div.layer-pop > form > div.pop-con_02 > ul > li:nth-child(2) > div.licensee_title > a > label',
-            lguMvno: '#layerPopupMvno > div.layer-pop > form > div.pop-con_02 > ul > li:nth-child(3) > div.licensee_title > a > label',
-        });
-        clickEl($(mvnoSel));
-        clickEl($('#btnSelectMvno'));
-    }
+    observeAndFill(function () {
+        clickOnce(document.querySelectorAll('.tel_content ul.tel_list > li > button')[idx]);
 
-    clickEl($('#agree_all')); // 약관 동의
-
-    // 인증 방식 선택
-    if (profile.way === WAY.SMS) {
-        clickEl($('#btnSms'));
-    } else if (profile.way === WAY.PASS) {
-        clickEl($('#btnPass'));
-    }
-
-    // 자동완성
-    if (profile.way === WAY.SMS) {
-        const tab = $('#authTabSms > a');
-        if (tab && tab.title !== '선택됨') {
-            clickEl($id('authTabSms'));
+        const wayBtn = $('ul.cert_list > li:' + way + ' > button');
+        if (isShown(wayBtn)) {
+            clickOnce(wayBtn);
+            clickOnce($id('agree_checkbox')); // 약관 동의
+            clickOnce($('button.btn_step1')); // 다음 버튼
         }
-        setValue($id('sms_username'), profile.name);
-        setValue($id('sms_mynum1'), profile.birth.substr(2, 6));
-        setValue($id('sms_mynum2'), getRrnGenderNum(profile.birth, profile.gender, profile.foreigner));
-        setValue($id('sms_mobileno'), profile.phone_number);
-        focusEl($id('inputCaptcha'));
-    } else if (profile.way === WAY.PASS) {
-        const tab = $('#authTabPass > a');
-        if (tab && tab.title !== '선택됨') {
-            clickEl($id('authTabPass'));
+
+        // 이름 다음 버튼은 .btnUserName일 때만 누른다 (.btnSubmit으로 바뀐 뒤에는 인증 요청 버튼)
+        // 값 뒤의 input 이벤트가 있어야 다음 입력 단계가 열린다
+        if (isShown($id('sms_username'))) {
+            setValue($id('sms_username'), profile.name, 'input');
+            clickOnce($('.certWay_content.sms .btnUserName'));
+            setValue($id('myNum1'), profile.birth.substr(2, 6));
+            setValue($id('myNum2'), getRrnGenderNum(profile.birth, profile.gender, profile.foreigner), 'input');
+            setValue($id('sms_mobileno'), profile.phone_number, 'input');
+        } else if (isShown($id('push_username'))) {
+            setValue($id('push_username'), profile.name, 'input');
+            clickOnce($('.certWay_content.pass .btnUserName'));
+            setValue($id('push_mobileno'), profile.phone_number, 'input');
         }
-        setValue($id('push_username'), profile.name);
-        setValue($id('push_mobileno'), profile.phone_number);
-        focusEl($id('inputCaptcha'));
-    }
+
+        const captcha = $id('inputCaptcha');
+        if (isShown(captcha)) {
+            focusOnce(captcha);
+        }
+    });
 }
 
 /** KG모빌리언스 */
 function handleMobilians(profile) {
     log('KG모빌리언스');
 
-    const agencyId = pickByCarrier(profile.carrier, {
-        skt: 'agency-sk', kt: 'agency-kt', lgu: 'agency-lgu',
-        sktMvno: 'agency-and', ktMvno: 'agency-and', lguMvno: 'agency-and',
+    // PASS 표준창 (한 페이지에 통신사 → 인증방식 → 입력 화면이 모두 들어 있고, 보이는 화면만 바뀐다)
+    const idx = pickByCarrier(profile.carrier, {
+        skt: 1, kt: 2, lgu: 3, sktMvno: 4, ktMvno: 5, lguMvno: 6,
     });
-    clickEl($id(agencyId));
+    // 인증 방식: PC는 PASS·QR·SMS, 모바일은 PASS·SMS — PASS는 항상 처음, SMS는 항상 마지막
+    const way = profile.way === WAY.SMS ? 'last-child' : 'first-child';
 
-    if (isMVNO(profile.carrier)) {
-        const popupSel = pickByCarrier(profile.carrier, {
-            sktMvno: '#agency-popup-sk', ktMvno: '#agency-popup-kt', lguMvno: '#agency-popup-lgu',
-        });
-        clickEl($(popupSel));
-        clickEl($('#mvnoConfirmBtn'));
-    }
+    // 통신사를 누르면 200ms 뒤에 인증방식 화면으로 바뀌므로, 각 화면이 보인 뒤에 진행한다
+    observeAndFill(function () {
+        clickOnce($('#mcashForm ul.tel_list > li:nth-child(' + idx + ') > button'));
 
-    clickEl($('#agree_all')); // 약관 동의
-
-    // 인증 방식 선택
-    if (profile.way === WAY.SMS) {
-        clickEl($('#commidSelect > button.btn_r.btn_type6.btn_r.btn_skip2.btnSms'));
-    } else if (profile.way === WAY.PASS) {
-        clickEl($('#commidSelect > button.btn_r.btn_type6.btn_r.btn_skip.btnSubmit'));
-    }
-
-    // 자동완성
-    if (profile.way === WAY.SMS) {
-        const tab = $('#authTab > li.on > a');
-        if (tab && tab.id !== 'sms_auth') {
-            clickEl($id('sms_auth'));
+        const wayBtn = $('#mcashForm ul.cert_list > li:' + way + ' > button');
+        if (isShown(wayBtn)) {
+            clickOnce(wayBtn);
+            clickOnce($id('agreeAll')); // 약관 동의
+            clickOnce($id('btnAuthSelect')); // 다음 버튼
         }
-        setValue($id('smsName'), profile.name);
-        setValue($id('birthYMD'), profile.birth.substr(2, 6));
-        setValue($id('birthSF'), getRrnGenderNum(profile.birth, profile.gender, profile.foreigner));
-        setValue($id('smsPhone'), profile.phone_number);
-        focusEl($id('smsCaptchaCfm'));
-    } else if (profile.way === WAY.PASS) {
-        const tab = $('#authTab > li.on > a');
-        if (tab && tab.id !== 'qr_auth') {
-            clickEl($id('qr_auth'));
+
+        // 이름 다음 버튼은 .btnUserName일 때만 누른다 (.btnSubmit으로 바뀐 뒤에는 인증 요청 버튼)
+        // 값 뒤의 keyup 이벤트가 있어야 다음 입력 단계가 열린다
+        if (isShown($id('smsName'))) {
+            setValue($id('smsName'), profile.name);
+            clickOnce($('#btnSmsInfoNext.btnUserName'));
+            setValue($id('birthYMD'), profile.birth.substr(2, 6));
+            setValue($id('birthSF'), getRrnGenderNum(profile.birth, profile.gender, profile.foreigner), 'keyup');
+            setValue($id('smsPhone'), profile.phone_number, 'keyup');
+            focusOnce($id('smsCaptchaCfm'));
+        } else if (isShown($id('pushName'))) {
+            setValue($id('pushName'), profile.name);
+            clickOnce($('#btnPushInfoNext.btnUserName'));
+            setValue($id('pushPhone'), profile.phone_number, 'keyup');
+            focusOnce($id('pushCaptchaCfm'));
         }
-        setValue($id('pushName'), profile.name);
-        setValue($id('pushPhone'), profile.phone_number);
-        focusEl($id('pushCaptchaCfm'));
-    }
+    });
 }
 
 /** KG이니시스 */
 function handleInicis(profile) {
     log('KG이니시스');
 
-    const carrierEl = $('#carrier');
+    const carrierEl = $('#telecom, #carrier'); // 현행 #telecom, 구버전 #carrier
     if (carrierEl) {
         carrierEl.value = pickByCarrier(profile.carrier, {
             skt: 'SKT', kt: 'KTF', lgu: 'LGT',
