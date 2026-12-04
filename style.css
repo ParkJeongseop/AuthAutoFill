@@ -665,7 +665,16 @@ input[type="number"] {
     color: #333;
 }
 
+.trusted-favicon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 3px;
+}
+
 .trusted-list li span {
+    flex: 1;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

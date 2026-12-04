@@ -458,6 +458,12 @@ function renderTrusted() {
 
         list.forEach(function (host) {
             const li = document.createElement('li');
+            // 파비콘: Google 파비콘 서비스 (없는 도메인은 기본 지구본 아이콘이 내려온다)
+            const icon = document.createElement('img');
+            icon.className = 'trusted-favicon';
+            icon.alt = '';
+            icon.src = 'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(host) + '&sz=32';
+            li.appendChild(icon);
             const span = document.createElement('span');
             span.textContent = host;
             const btn = document.createElement('button');
