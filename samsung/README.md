@@ -107,7 +107,7 @@ cd samsung
 ./gradlew assembleDebug              # 디버그 APK
 ./gradlew installDebug               # 디버그 APK를 만들어 연결된 기기에 설치
 ./gradlew assembleRelease            # 릴리스 APK (Galaxy Store, One Store) - 릴리스 키 서명
-./gradlew bundleRelease -Pupload     # Google Play용 AAB - 업로드 키 서명
+./gradlew bundleRelease              # Google Play용 AAB - 릴리스 키 서명
 ```
 
 | 출력 | 위치 |
@@ -116,7 +116,8 @@ cd samsung
 | 릴리스 APK | `app/build/outputs/apk/release/AuthAutoFill-samsung-release.apk` |
 | AAB | `app/build/outputs/bundle/release/AuthAutoFill-samsung-release.aab` |
 
-`-Pupload`를 붙이면 릴리스 빌드를 업로드 키로 서명합니다. 붙이지 않으면 릴리스 키로 서명합니다.
+Google Play는 이 앱의 업로드 키로 릴리스 키를 등록해 두었으므로 AAB도 릴리스 키로 서명합니다
+(업로드 키로 서명하면 "signed with the wrong key"로 거절됩니다). `-Pupload`를 붙이면 `upload-key.jks`로 서명합니다.
 
 ### 버전
 

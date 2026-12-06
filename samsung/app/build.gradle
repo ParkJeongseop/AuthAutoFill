@@ -47,7 +47,7 @@ android {
     defaultConfig {
         applicationId 'com.parkjeongseop.authautofill.samsung'
         minSdk 24
-        targetSdk 35
+        targetSdk 36
         versionName new JsonSlurper().parse(new File(repoRoot, 'manifest.json'), 'UTF-8').version
         versionCode new File(samsungDir, 'version-code').text.trim() as int
         manifestPlaceholders = [extensionId: extensionId]

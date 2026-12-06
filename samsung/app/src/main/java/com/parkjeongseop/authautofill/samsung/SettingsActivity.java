@@ -2,11 +2,13 @@ package com.parkjeongseop.authautofill.samsung;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
+import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
 import android.webkit.MimeTypeMap;
 import android.webkit.WebResourceRequest;
@@ -74,8 +76,18 @@ public class SettingsActivity extends Activity {
         });
 
         // 시스템 바(상태 표시줄, 내비게이션 바)와 키보드에 가리지 않게 한다.
+        // Android 15부터는 앱 화면이 시스템 바 밑까지 깔리므로(edge-to-edge) 그만큼 안쪽으로 들인다.
         FrameLayout root = new FrameLayout(this);
-        root.setFitsSystemWindows(true);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            root.setOnApplyWindowInsetsListener((view, insets) -> {
+                Insets bars = insets.getInsets(WindowInsets.Type.systemBars()
+                        | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                return WindowInsets.CONSUMED;
+            });
+        } else {
+            root.setFitsSystemWindows(true);
+        }
         root.addView(webView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(root);
