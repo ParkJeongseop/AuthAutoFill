@@ -12,7 +12,7 @@
 		9E487CC32C445BAD0033C2AE /* Base in Resources */ = {isa = PBXBuildFile; fileRef = 9E487CC22C445BAD0033C2AE /* Base */; };
 		9E487CC62C445BAD0033C2AE /* Base in Resources */ = {isa = PBXBuildFile; fileRef = 9E487CC52C445BAD0033C2AE /* Base */; };
 		9E487CCF2C445BAD0033C2AE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E487CCE2C445BAD0033C2AE /* AppDelegate.swift */; };
-		9E487CD22C445BAD0033C2AE /* Base in Resources */ = {isa = PBXBuildFile; fileRef = 9E487CD12C445BAD0033C2AE /* Base */; };
+		9E487CD22C445BAD0033C2AE /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 9E487CD02C445BAD0033C2AE /* Main.storyboard */; };
 		9E487CDA2C445BAD0033C2AE /* Auth Autofill Extension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9E487CD92C445BAD0033C2AE /* Auth Autofill Extension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		9E487CE42C445BAD0033C2AE /* Auth Autofill Extension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9E487CE32C445BAD0033C2AE /* Auth Autofill Extension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		9E487CEC2C445BAD0033C2AE /* Icon.png in Resources */ = {isa = PBXBuildFile; fileRef = 9E487CAF2C445BAC0033C2AE /* Icon.png */; };
@@ -138,6 +138,7 @@
 		AA5A00000000000000000007 /* Auth Autofill.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "Auth Autofill.entitlements"; sourceTree = "<group>"; };
 		AA5A00000000000000000008 /* Auth Autofill.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "Auth Autofill.entitlements"; sourceTree = "<group>"; };
 		AA5A00000000000000000102 /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ko; path = ko.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		AA5A00000000000000000301 /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ko; path = ko.lproj/Main.strings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -443,7 +444,7 @@
 				AA5A0000000000000000000F /* script.js in Resources */,
 				AA5A0000000000000000000E /* popup.html in Resources */,
 				9E487CED2C445BAD0033C2AE /* Icon.png in Resources */,
-				9E487CD22C445BAD0033C2AE /* Base in Resources */,
+				9E487CD22C445BAD0033C2AE /* Main.storyboard in Resources */,
 				9E487CF52C445BAD0033C2AE /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -540,6 +541,7 @@
 			inputPaths = (
 				"$(SRCROOT)/../manifest.json",
 				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+				"$(SRCROOT)/build-number",
 			);
 			name = "Sync Version";
 			outputFileListPaths = (
@@ -548,7 +550,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# 앱·확장 버전을 확장(manifest.json)의 version과 맞춘다. 버전은 manifest.json 한 곳만 고치면 된다.\n# (빌드 설정의 MARKETING_VERSION / CURRENT_PROJECT_VERSION은 이 단계가 덮어쓴다.\n#  빌드된 Info.plist를 고쳐야 해서 타깃의 ENABLE_USER_SCRIPT_SANDBOXING을 껐다.)\nversion=$(/usr/bin/plutil -extract version raw \"$SCRIPT_INPUT_FILE_0\") || exit 1\nfor key in CFBundleShortVersionString CFBundleVersion; do\n    /usr/bin/plutil -replace $key -string \"$version\" \"$SCRIPT_INPUT_FILE_1\" || exit 1\ndone\n";
+			shellScript = "# 앱·확장 버전을 확장(manifest.json)의 version과 맞춘다. 버전은 manifest.json 한 곳만 고치면 된다.\n# 빌드 번호는 safari/build-number에서 읽는다. 같은 버전을 스토어에 다시 올릴 때는 이 숫자만 올린다.\n# (빌드 설정의 MARKETING_VERSION / CURRENT_PROJECT_VERSION은 이 단계가 덮어쓴다.\n#  빌드된 Info.plist를 고쳐야 해서 타깃의 ENABLE_USER_SCRIPT_SANDBOXING을 껐다.)\nversion=$(/usr/bin/plutil -extract version raw \"$SCRIPT_INPUT_FILE_0\") || exit 1\nbuild=$(/usr/bin/tr -d \"[:space:]\" < \"$SCRIPT_INPUT_FILE_2\") || exit 1\ncase \"$build\" in \"\"|*[!0-9]*) echo \"error: build-number must be a positive integer\" >&2; exit 1;; esac\n/usr/bin/plutil -replace CFBundleShortVersionString -string \"$version\" \"$SCRIPT_INPUT_FILE_1\" || exit 1\n/usr/bin/plutil -replace CFBundleVersion -string \"$build\" \"$SCRIPT_INPUT_FILE_1\" || exit 1\n";
 		};
 		AA5A00000000000000000211 /* Sync Version */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -561,6 +563,7 @@
 			inputPaths = (
 				"$(SRCROOT)/../manifest.json",
 				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+				"$(SRCROOT)/build-number",
 			);
 			name = "Sync Version";
 			outputFileListPaths = (
@@ -569,7 +572,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# 앱·확장 버전을 확장(manifest.json)의 version과 맞춘다. 버전은 manifest.json 한 곳만 고치면 된다.\n# (빌드 설정의 MARKETING_VERSION / CURRENT_PROJECT_VERSION은 이 단계가 덮어쓴다.\n#  빌드된 Info.plist를 고쳐야 해서 타깃의 ENABLE_USER_SCRIPT_SANDBOXING을 껐다.)\nversion=$(/usr/bin/plutil -extract version raw \"$SCRIPT_INPUT_FILE_0\") || exit 1\nfor key in CFBundleShortVersionString CFBundleVersion; do\n    /usr/bin/plutil -replace $key -string \"$version\" \"$SCRIPT_INPUT_FILE_1\" || exit 1\ndone\n";
+			shellScript = "# 앱·확장 버전을 확장(manifest.json)의 version과 맞춘다. 버전은 manifest.json 한 곳만 고치면 된다.\n# 빌드 번호는 safari/build-number에서 읽는다. 같은 버전을 스토어에 다시 올릴 때는 이 숫자만 올린다.\n# (빌드 설정의 MARKETING_VERSION / CURRENT_PROJECT_VERSION은 이 단계가 덮어쓴다.\n#  빌드된 Info.plist를 고쳐야 해서 타깃의 ENABLE_USER_SCRIPT_SANDBOXING을 껐다.)\nversion=$(/usr/bin/plutil -extract version raw \"$SCRIPT_INPUT_FILE_0\") || exit 1\nbuild=$(/usr/bin/tr -d \"[:space:]\" < \"$SCRIPT_INPUT_FILE_2\") || exit 1\ncase \"$build\" in \"\"|*[!0-9]*) echo \"error: build-number must be a positive integer\" >&2; exit 1;; esac\n/usr/bin/plutil -replace CFBundleShortVersionString -string \"$version\" \"$SCRIPT_INPUT_FILE_1\" || exit 1\n/usr/bin/plutil -replace CFBundleVersion -string \"$build\" \"$SCRIPT_INPUT_FILE_1\" || exit 1\n";
 		};
 		AA5A00000000000000000212 /* Sync Version */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -582,6 +585,7 @@
 			inputPaths = (
 				"$(SRCROOT)/../manifest.json",
 				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+				"$(SRCROOT)/build-number",
 			);
 			name = "Sync Version";
 			outputFileListPaths = (
@@ -590,7 +594,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# 앱·확장 버전을 확장(manifest.json)의 version과 맞춘다. 버전은 manifest.json 한 곳만 고치면 된다.\n# (빌드 설정의 MARKETING_VERSION / CURRENT_PROJECT_VERSION은 이 단계가 덮어쓴다.\n#  빌드된 Info.plist를 고쳐야 해서 타깃의 ENABLE_USER_SCRIPT_SANDBOXING을 껐다.)\nversion=$(/usr/bin/plutil -extract version raw \"$SCRIPT_INPUT_FILE_0\") || exit 1\nfor key in CFBundleShortVersionString CFBundleVersion; do\n    /usr/bin/plutil -replace $key -string \"$version\" \"$SCRIPT_INPUT_FILE_1\" || exit 1\ndone\n";
+			shellScript = "# 앱·확장 버전을 확장(manifest.json)의 version과 맞춘다. 버전은 manifest.json 한 곳만 고치면 된다.\n# 빌드 번호는 safari/build-number에서 읽는다. 같은 버전을 스토어에 다시 올릴 때는 이 숫자만 올린다.\n# (빌드 설정의 MARKETING_VERSION / CURRENT_PROJECT_VERSION은 이 단계가 덮어쓴다.\n#  빌드된 Info.plist를 고쳐야 해서 타깃의 ENABLE_USER_SCRIPT_SANDBOXING을 껐다.)\nversion=$(/usr/bin/plutil -extract version raw \"$SCRIPT_INPUT_FILE_0\") || exit 1\nbuild=$(/usr/bin/tr -d \"[:space:]\" < \"$SCRIPT_INPUT_FILE_2\") || exit 1\ncase \"$build\" in \"\"|*[!0-9]*) echo \"error: build-number must be a positive integer\" >&2; exit 1;; esac\n/usr/bin/plutil -replace CFBundleShortVersionString -string \"$version\" \"$SCRIPT_INPUT_FILE_1\" || exit 1\n/usr/bin/plutil -replace CFBundleVersion -string \"$build\" \"$SCRIPT_INPUT_FILE_1\" || exit 1\n";
 		};
 		AA5A00000000000000000213 /* Sync Version */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -603,6 +607,7 @@
 			inputPaths = (
 				"$(SRCROOT)/../manifest.json",
 				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+				"$(SRCROOT)/build-number",
 			);
 			name = "Sync Version";
 			outputFileListPaths = (
@@ -611,7 +616,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# 앱·확장 버전을 확장(manifest.json)의 version과 맞춘다. 버전은 manifest.json 한 곳만 고치면 된다.\n# (빌드 설정의 MARKETING_VERSION / CURRENT_PROJECT_VERSION은 이 단계가 덮어쓴다.\n#  빌드된 Info.plist를 고쳐야 해서 타깃의 ENABLE_USER_SCRIPT_SANDBOXING을 껐다.)\nversion=$(/usr/bin/plutil -extract version raw \"$SCRIPT_INPUT_FILE_0\") || exit 1\nfor key in CFBundleShortVersionString CFBundleVersion; do\n    /usr/bin/plutil -replace $key -string \"$version\" \"$SCRIPT_INPUT_FILE_1\" || exit 1\ndone\n";
+			shellScript = "# 앱·확장 버전을 확장(manifest.json)의 version과 맞춘다. 버전은 manifest.json 한 곳만 고치면 된다.\n# 빌드 번호는 safari/build-number에서 읽는다. 같은 버전을 스토어에 다시 올릴 때는 이 숫자만 올린다.\n# (빌드 설정의 MARKETING_VERSION / CURRENT_PROJECT_VERSION은 이 단계가 덮어쓴다.\n#  빌드된 Info.plist를 고쳐야 해서 타깃의 ENABLE_USER_SCRIPT_SANDBOXING을 껐다.)\nversion=$(/usr/bin/plutil -extract version raw \"$SCRIPT_INPUT_FILE_0\") || exit 1\nbuild=$(/usr/bin/tr -d \"[:space:]\" < \"$SCRIPT_INPUT_FILE_2\") || exit 1\ncase \"$build\" in \"\"|*[!0-9]*) echo \"error: build-number must be a positive integer\" >&2; exit 1;; esac\n/usr/bin/plutil -replace CFBundleShortVersionString -string \"$version\" \"$SCRIPT_INPUT_FILE_1\" || exit 1\n/usr/bin/plutil -replace CFBundleVersion -string \"$build\" \"$SCRIPT_INPUT_FILE_1\" || exit 1\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -691,6 +696,7 @@
 			isa = PBXVariantGroup;
 			children = (
 				9E487CD12C445BAD0033C2AE /* Base */,
+				AA5A00000000000000000301 /* ko */,
 			);
 			name = Main.storyboard;
 			sourceTree = "<group>";
