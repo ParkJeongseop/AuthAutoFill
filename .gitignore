@@ -140,3 +140,5 @@ samsung/debug-key.jks
 samsung/release-key.jks
 samsung/upload-key.jks
 samsung/.env
+# 로컬 테스트 메모
+test.md
