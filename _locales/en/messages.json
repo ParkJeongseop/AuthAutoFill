@@ -288,5 +288,21 @@
                 "content": "$1"
             }
         }
+    },
+    "app_extension_on": {
+        "message": "The Safari extension is on. If autofill doesn't work, allow \"All Websites\" in Safari's extension settings.",
+        "description": "Safari container app only."
+    },
+    "app_extension_off": {
+        "message": "The Safari extension is off. Turn on Auth Autofill in Safari's extension settings and allow \"All Websites\".",
+        "description": "Safari container app only."
+    },
+    "app_extension_unknown": {
+        "message": "Turn on Auth Autofill in Safari's extension settings and allow \"All Websites\".",
+        "description": "Safari container app only."
+    },
+    "app_open_settings": {
+        "message": "Open Safari Extension Settings",
+        "description": "Safari container app only."
     }
 }

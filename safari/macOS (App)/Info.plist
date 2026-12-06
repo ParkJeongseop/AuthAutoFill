@@ -8,5 +8,7 @@
 	<string>public.app-category.productivity</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>AppGroupIdentifier</key>
+	<string>$(TeamIdentifierPrefix)com.parkjeongseop.AuthAutofill</string>
 </dict>
 </plist>

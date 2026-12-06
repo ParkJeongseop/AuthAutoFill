@@ -80,12 +80,12 @@ function formatBirth(birth) {
 /* ----- 프로필 CRUD ----- */
 
 function addProfile(prof) {
-    browserAPI.storage.sync.get(function (data) {
+    settingsStore.get(function (data) {
         const profilesOb = data.profiles ? JSON.parse(data.profiles) : { profiles: [] };
         profilesOb.profiles.push(prof);
         const newIndex = profilesOb.profiles.length - 1;
 
-        browserAPI.storage.sync.set({
+        settingsStore.set({
             profiles: JSON.stringify(profilesOb),
             selectedProfile: newIndex,
             on: 1,
@@ -96,7 +96,7 @@ function addProfile(prof) {
 }
 
 function selectProfile(id) {
-    browserAPI.storage.sync.set({
+    settingsStore.set({
         selectedProfile: id,
         on: 1,
     }, function () {
@@ -105,16 +105,49 @@ function selectProfile(id) {
 }
 
 function deleteProfile(id) {
-    browserAPI.storage.sync.get(function (data) {
+    settingsStore.get(function (data) {
         const profilesOb = JSON.parse(data.profiles);
         delete profilesOb.profiles[id];
 
-        browserAPI.storage.sync.set({
+        settingsStore.set({
             profiles: JSON.stringify(profilesOb),
         }, function () {
             location.reload();
         });
     });
+}
+
+/* ----- Safari 컨테이너 앱 ----- */
+
+/**
+ * 컨테이너 앱(safari/Shared (App)/ViewController.swift)이 이 화면을 WKWebView로 띄울 때 주입하는 핸들.
+ * { canOpenSettings: boolean } — 확장 팝업에서는 undefined.
+ */
+const hostApp = window.authAutofillApp;
+
+/** 앱에서만 보이는 확장 안내 영역을 켠다 */
+function setupAppSection() {
+    if (!hostApp) {
+        return;
+    }
+    document.body.classList.add('in-app', 'in-app-' + hostApp.platform);
+    document.getElementById('appSection').hidden = false;
+
+    const button = document.getElementById('app_open_settings');
+    button.hidden = !hostApp.canOpenSettings;
+    button.addEventListener('click', function () {
+        window.webkit.messageHandlers.controller.postMessage({ action: 'openSettings' });
+    });
+    setExtensionState(null);
+}
+
+/** 앱이 Safari 확장의 켜짐 상태를 알려줄 때 호출한다 (true/false, 알 수 없으면 null) */
+function setExtensionState(enabled) {
+    const status = document.getElementById('app_extension_status');
+    status.textContent = t(enabled === true ? 'app_extension_on'
+        : enabled === false ? 'app_extension_off'
+        : 'app_extension_unknown');
+    status.classList.toggle('off', enabled === false);
 }
 
 /* ----- i18n ----- */
@@ -126,6 +159,7 @@ const I18N_TEXT = {
     tabSites: 'tab_sites',
     profiles_empty: 'profiles_empty',
     add_new_profile_btn: 'add_new_profile',
+    app_open_settings_label: 'app_open_settings',
     add_new_profile_title: 'add_new_profile',
     builtin_sites_title: 'builtin_sites',
     trusted_sites_title: 'user_sites',
@@ -266,7 +300,7 @@ window.onload = function () {
 
     // 자동완성 on/off 토글
     document.getElementById('onoffswitch').addEventListener('change', function () {
-        browserAPI.storage.sync.set({
+        settingsStore.set({
             on: (this.checked ? 1 : 0),
         });
     });
@@ -415,19 +449,36 @@ window.onload = function () {
         });
     });
 
-    // 저장된 프로필 목록 렌더링
-    browserAPI.storage.sync.get(function (data) {
+    renderProfiles();
+
+    // 신뢰하는 사이트: 전체 허용 토글 + 목록
+    document.getElementById('trustAllSwitch').addEventListener('change', function () {
+        settingsStore.set({ trustAllDomains: this.checked }, renderTrusted);
+    });
+    renderTrusted();
+    renderGroups();
+
+    i18n();
+    setupAppSection();
+};
+
+/* ----- 프로필 목록 ----- */
+
+/** 자동완성 on/off 스위치와 저장된 프로필 목록을 다시 그린다 */
+function renderProfiles() {
+    settingsStore.get(function (data) {
         if (!(data.on === undefined)) {
             document.getElementById('onoffswitch').checked = (data.on ? true : false);
         } else {
             document.getElementById('onoffswitch').checked = true;
-            browserAPI.storage.sync.set({ on: 1 });
+            settingsStore.set({ on: 1 });
         }
 
         const profilesOb = data.profiles ? JSON.parse(data.profiles) : { profiles: [] };
         const ul = document.getElementById('profilesUL');
         const selectedProfile = data.selectedProfile;
 
+        ul.textContent = '';
         for (let i = 0; i < profilesOb.profiles.length; i++) {
             if (profilesOb.profiles[i]) {
                 ul.appendChild(createProfileElement(profilesOb.profiles[i], i, selectedProfile == i));
@@ -435,22 +486,23 @@ window.onload = function () {
         }
         document.getElementById('profiles_empty').hidden = ul.children.length > 0;
     });
+}
 
-    // 신뢰하는 사이트: 전체 허용 토글 + 목록
-    document.getElementById('trustAllSwitch').addEventListener('change', function () {
-        browserAPI.storage.sync.set({ trustAllDomains: this.checked }, renderTrusted);
-    });
-    renderTrusted();
+/**
+ * 저장소 내용을 화면에 다시 반영한다 (입력 중인 폼은 건드리지 않는다).
+ * 컨테이너 앱이 다시 활성화될 때 호출한다 — 그 사이 Safari 확장에서 바뀐 설정(허용한 사이트 등)을 보여 주기 위해서다.
+ */
+function refreshFromStore() {
+    renderProfiles();
     renderGroups();
-
-    i18n();
-};
+    renderTrusted();
+}
 
 /* ----- 기본 지원 사이트 묶음 ----- */
 
 /** 묶음별 켜기/끄기 스위치를 그린다. 끈 묶음의 id만 disabledGroups에 저장한다. */
 function renderGroups() {
-    browserAPI.storage.sync.get(function (data) {
+    settingsStore.get(function (data) {
         const disabled = data.disabledGroups || [];
         const ul = document.getElementById('groupsUL');
         ul.textContent = '';
@@ -476,9 +528,9 @@ function renderGroups() {
             input.checked = !disabled.includes(group.id);
             input.setAttribute('aria-label', t('group_' + group.id));
             input.addEventListener('change', function () {
-                browserAPI.storage.sync.get(function (cur) {
+                settingsStore.get(function (cur) {
                     const rest = (cur.disabledGroups || []).filter(function (id) { return id !== group.id; });
-                    browserAPI.storage.sync.set({ disabledGroups: input.checked ? rest : rest.concat(group.id) });
+                    settingsStore.set({ disabledGroups: input.checked ? rest : rest.concat(group.id) });
                 });
             });
             sw.appendChild(input);
@@ -493,7 +545,7 @@ function renderGroups() {
 
 /** 전체 허용 토글과 신뢰 도메인 목록을 다시 그린다 */
 function renderTrusted() {
-    browserAPI.storage.sync.get(function (data) {
+    settingsStore.get(function (data) {
         const list = data.trustedDomains || [];
         const trustAll = !!data.trustAllDomains;
         const ul = document.getElementById('trustedUL');
@@ -521,8 +573,8 @@ function renderTrusted() {
             btn.setAttribute('aria-label', t('remove') + ' ' + host);
             btn.appendChild(icon('x'));
             btn.addEventListener('click', function () {
-                browserAPI.storage.sync.get(function (cur) {
-                    browserAPI.storage.sync.set({
+                settingsStore.get(function (cur) {
+                    settingsStore.set({
                         trustedDomains: (cur.trustedDomains || []).filter(function (h) { return h !== host; }),
                     }, renderTrusted);
                 });

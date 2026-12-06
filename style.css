@@ -462,3 +462,24 @@ button {
     align-self: flex-start;
     margin-top: 2px;
 }
+
+/* Safari 컨테이너 앱 (body.in-app) — 팝업 폭 고정을 풀고 창/화면 폭에 맞춘다 */
+.in-app {
+    width: auto;
+    max-width: 480px;
+    margin: 0 auto;
+}
+
+/* iOS는 글자를 키운다 (입력칸이 16px보다 작으면 포커스할 때 화면이 확대된다) */
+.in-app-ios {
+    zoom: 1.25;
+}
+
+.app-status {
+    padding-top: 12px;
+    border-bottom: 1px solid var(--line);
+}
+
+.app-status.off {
+    color: var(--danger);
+}

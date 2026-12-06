@@ -11,6 +11,68 @@ const browserAPI = (typeof browser !== 'undefined') ? browser
                  : null;
 
 /**
+ * 설정·프로필 저장소. 모든 읽기/쓰기는 browserAPI.storage.sync 대신 이것을 쓴다.
+ * - Safari 확장: 네이티브(App Group) 저장소. 컨테이너 앱(설정 화면)과 같은 데이터를 본다.
+ *   확장 페이지(팝업)는 네이티브로 직접 보내고, content script는 직접 보낼 수 없어
+ *   background.js(safari/Shared (Extension))가 중계한다.
+ * - 그 외(Chromium/Firefox, 그리고 storage.sync를 흉내 내는 Safari 컨테이너 앱): storage.sync
+ * get(callback(data)) / set(items, callback) — storage.sync의 콜백 형태와 같다.
+ */
+const settingsStore = (function () {
+    let isSafariExtension = false;
+    try {
+        isSafariExtension = browserAPI.runtime.getURL('').startsWith('safari-web-extension://');
+    } catch (e) {
+        // 확장 런타임이 없는 환경 (컨테이너 앱 등)
+    }
+
+    if (!isSafariExtension) {
+        return {
+            get: function (callback) {
+                browserAPI.storage.sync.get(callback);
+            },
+            set: function (items, callback) {
+                if (callback) {
+                    browserAPI.storage.sync.set(items, callback);
+                } else {
+                    browserAPI.storage.sync.set(items);
+                }
+            },
+        };
+    }
+
+    const isExtensionPage = location.protocol === 'safari-web-extension:';
+
+    function send(message, callback) {
+        const request = isExtensionPage
+            ? browserAPI.runtime.sendNativeMessage('application.id', message)
+            : browserAPI.runtime.sendMessage({ settingsStore: message });
+        request.then(function (response) {
+            return (response && response.data) || {};
+        }, function () {
+            return {};
+        }).then(function (data) {
+            if (callback) {
+                callback(data);
+            }
+        });
+    }
+
+    return {
+        get: function (callback) {
+            send({ action: 'get' }, callback);
+        },
+        set: function (items, callback) {
+            send({ action: 'set', items: items }, function () {
+                if (callback) {
+                    callback();
+                }
+            });
+        },
+    };
+})();
+
+/**
  * 기본 지원 사이트 묶음 — 확인 배너 없이 자동완성하는 도메인.
  * 각 도메인은 하위 도메인까지 포함한다 (efine.go.kr → www.efine.go.kr).
  * 팝업의 사이트 탭에서 묶음 단위로 끌 수 있고, 끈 묶음의 id만 storage의 disabledGroups에 저장한다

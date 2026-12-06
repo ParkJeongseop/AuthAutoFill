@@ -1036,10 +1036,10 @@ function hasFallbackForm() {
 
 /** 도메인을 신뢰 목록에 추가 (팝업에서 제거할 수 있다) */
 function trustDomain(host) {
-    browserAPI.storage.sync.get(function (data) {
+    settingsStore.get(function (data) {
         const list = data.trustedDomains || [];
         if (!list.includes(host)) {
-            browserAPI.storage.sync.set({ trustedDomains: list.concat(host) });
+            settingsStore.set({ trustedDomains: list.concat(host) });
         }
     });
 }
@@ -1156,7 +1156,7 @@ window.addEventListener('load', function () {
         return;
     }
 
-    browserAPI.storage.sync.get(function (data) {
+    settingsStore.get(function (data) {
         if (!data.on) {
             log('OFF');
             return;

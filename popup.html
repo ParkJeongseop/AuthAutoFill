@@ -26,6 +26,17 @@
 
     <!-- 메인 화면: 프로필 / 사이트 탭 -->
     <main id="viewMain">
+        <!-- Safari 컨테이너 앱에서만 보인다: 확장 켜짐 상태와 설정 열기 (script.js의 setupAppSection) -->
+        <section id="appSection" hidden>
+            <p id="app_extension_status" class="note app-status"></p>
+            <button id="app_open_settings" type="button" class="row row-action" hidden>
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M14 5h5v5M19 5l-8 8M10 6H6a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-4" />
+                </svg>
+                <span id="app_open_settings_label">Safari 확장 프로그램 설정 열기</span>
+            </button>
+        </section>
+
         <nav class="tabs" role="tablist">
             <button id="tabProfiles" type="button" class="tab" role="tab" aria-controls="panelProfiles" aria-selected="true">프로필</button>
             <button id="tabSites" type="button" class="tab" role="tab" aria-controls="panelSites" aria-selected="false">사이트</button>

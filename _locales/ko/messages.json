@@ -288,5 +288,21 @@
                 "content": "$1"
             }
         }
+    },
+    "app_extension_on": {
+        "message": "Safari 확장 프로그램이 켜져 있습니다. 자동완성이 동작하지 않으면 Safari 확장 프로그램 설정에서 '모든 웹사이트'를 허용해 주세요.",
+        "description": "Safari container app only."
+    },
+    "app_extension_off": {
+        "message": "Safari 확장 프로그램이 꺼져 있습니다. Safari 확장 프로그램 설정에서 본인인증 자동완성을 켜고 '모든 웹사이트'를 허용해 주세요.",
+        "description": "Safari container app only."
+    },
+    "app_extension_unknown": {
+        "message": "Safari 확장 프로그램 설정에서 본인인증 자동완성을 켜고 '모든 웹사이트'를 허용해 주세요.",
+        "description": "Safari container app only."
+    },
+    "app_open_settings": {
+        "message": "Safari 확장 프로그램 설정 열기",
+        "description": "Safari container app only."
     }
 }

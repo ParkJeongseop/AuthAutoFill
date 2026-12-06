@@ -25,5 +25,7 @@
 	</dict>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>AppGroupIdentifier</key>
+	<string>group.com.parkjeongseop.AuthAutofill</string>
 </dict>
 </plist>
