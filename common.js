@@ -15,30 +15,66 @@ const browserAPI = (typeof browser !== 'undefined') ? browser
  * - Safari 확장: 네이티브(App Group) 저장소. 컨테이너 앱(설정 화면)과 같은 데이터를 본다.
  *   확장 페이지(팝업)는 네이티브로 직접 보내고, content script는 직접 보낼 수 없어
  *   background.js(safari/Shared (Extension))가 중계한다.
- * - 그 외(Chromium/Firefox, 그리고 storage.sync를 흉내 내는 Safari 컨테이너 앱): storage.sync
+ * - 삼성 인터넷 확장: 앱(samsung/app)의 저장소. 팝업과 content script 모두
+ *   background.js(samsung/extension)를 거쳐 앱에 묻는다. 앱에 닿지 않으면 storage.sync를 쓴다.
+ * - 그 외(Chromium/Firefox, 그리고 storage.sync를 흉내 내는 컨테이너 앱): storage.sync
  * get(callback(data)) / set(items, callback) — storage.sync의 콜백 형태와 같다.
  */
 const settingsStore = (function () {
+    const syncStore = {
+        get: function (callback) {
+            browserAPI.storage.sync.get(callback);
+        },
+        set: function (items, callback) {
+            if (callback) {
+                browserAPI.storage.sync.set(items, callback);
+            } else {
+                browserAPI.storage.sync.set(items);
+            }
+        },
+    };
+
     let isSafariExtension = false;
+    let isSamsungExtension = false;
     try {
         isSafariExtension = browserAPI.runtime.getURL('').startsWith('safari-web-extension://');
+        // 삼성용 매니페스트(samsung/extension/manifest.samsung.json)에만 있는 권한
+        isSamsungExtension = (browserAPI.runtime.getManifest().permissions || []).indexOf('clientService') !== -1;
     } catch (e) {
         // 확장 런타임이 없는 환경 (컨테이너 앱 등)
     }
 
-    if (!isSafariExtension) {
+    if (isSamsungExtension) {
+        // background가 { data } 로 답한다. background에 닿지 않으면 storage.sync로 처리한다.
+        const send = function (message, callback, fallback) {
+            browserAPI.runtime.sendMessage({ settingsStore: message }, function (response) {
+                if (browserAPI.runtime.lastError || !response) {
+                    fallback();
+                } else if (callback) {
+                    callback(response.data || {});
+                }
+            });
+        };
         return {
             get: function (callback) {
-                browserAPI.storage.sync.get(callback);
+                send({ action: 'get' }, callback, function () {
+                    syncStore.get(callback);
+                });
             },
             set: function (items, callback) {
-                if (callback) {
-                    browserAPI.storage.sync.set(items, callback);
-                } else {
-                    browserAPI.storage.sync.set(items);
-                }
+                send({ action: 'set', items: items }, function () {
+                    if (callback) {
+                        callback();
+                    }
+                }, function () {
+                    syncStore.set(items, callback);
+                });
             },
         };
+    }
+
+    if (!isSafariExtension) {
+        return syncStore;
     }
 
     const isExtensionPage = location.protocol === 'safari-web-extension:';

@@ -134,9 +134,10 @@ iOSInjectionProject/
 # End of https://www.toptal.com/developers/gitignore/api/macos,swift,xcode
 
 # Samsung Internet Extension
-samsung/apktool.jar
-samsung/bundletool.jar
 samsung/debug-key.jks
 samsung/release-key.jks
 samsung/upload-key.jks
 samsung/.env
+samsung/extension-key.pem
+samsung/.gradle/
+samsung/local.properties

@@ -117,13 +117,19 @@ function deleteProfile(id) {
     });
 }
 
-/* ----- Safari 컨테이너 앱 ----- */
+/* ----- 컨테이너 앱 (Safari, 삼성 인터넷) ----- */
 
 /**
- * 컨테이너 앱(safari/Shared (App)/ViewController.swift)이 이 화면을 WKWebView로 띄울 때 주입하는 핸들.
- * { canOpenSettings: boolean } — 확장 팝업에서는 undefined.
+ * 컨테이너 앱이 이 화면을 웹뷰로 띄울 때 주입하는 핸들. 확장 팝업에서는 undefined.
+ * - Safari 앱 (safari/Shared (App)/ViewController.swift): { platform: 'ios' | 'mac', canOpenSettings }
+ * - 삼성 인터넷용 Android 앱 (samsung/app, SettingsActivity): { platform: 'android', canOpenSettings, openSettings() }
  */
 const hostApp = window.authAutofillApp;
+
+/** 앱 안내 문구의 메시지 키. Android 앱은 삼성 인터넷용 문구('…_samsung')를 쓴다. */
+function appMessageKey(key) {
+    return hostApp && hostApp.platform === 'android' ? key + '_samsung' : key;
+}
 
 /** 앱에서만 보이는 확장 안내 영역을 켠다 */
 function setupAppSection() {
@@ -135,18 +141,23 @@ function setupAppSection() {
 
     const button = document.getElementById('app_open_settings');
     button.hidden = !hostApp.canOpenSettings;
+    document.getElementById('app_open_settings_label').textContent = t(appMessageKey('app_open_settings'));
     button.addEventListener('click', function () {
-        window.webkit.messageHandlers.controller.postMessage({ action: 'openSettings' });
+        if (hostApp.openSettings) {
+            hostApp.openSettings();
+        } else {
+            window.webkit.messageHandlers.controller.postMessage({ action: 'openSettings' });
+        }
     });
     setExtensionState(null);
 }
 
-/** 앱이 Safari 확장의 켜짐 상태를 알려줄 때 호출한다 (true/false, 알 수 없으면 null) */
+/** 앱이 확장의 켜짐 상태를 알려줄 때 호출한다 (true/false, 알 수 없으면 null) */
 function setExtensionState(enabled) {
     const status = document.getElementById('app_extension_status');
-    status.textContent = t(enabled === true ? 'app_extension_on'
+    status.textContent = t(appMessageKey(enabled === true ? 'app_extension_on'
         : enabled === false ? 'app_extension_off'
-        : 'app_extension_unknown');
+        : 'app_extension_unknown'));
     status.classList.toggle('off', enabled === false);
 }
 
@@ -490,7 +501,7 @@ function renderProfiles() {
 
 /**
  * 저장소 내용을 화면에 다시 반영한다 (입력 중인 폼은 건드리지 않는다).
- * 컨테이너 앱이 다시 활성화될 때 호출한다 — 그 사이 Safari 확장에서 바뀐 설정(허용한 사이트 등)을 보여 주기 위해서다.
+ * 컨테이너 앱이 다시 활성화될 때 호출한다 — 그 사이 확장에서 바뀐 설정(허용한 사이트 등)을 보여 주기 위해서다.
  */
 function refreshFromStore() {
     renderProfiles();

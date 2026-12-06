@@ -463,7 +463,7 @@ button {
     margin-top: 2px;
 }
 
-/* Safari 컨테이너 앱 (body.in-app) — 팝업 폭 고정을 풀고 창/화면 폭에 맞춘다 */
+/* 컨테이너 앱 (body.in-app) — 팝업 폭 고정을 풀고 창/화면 폭에 맞춘다 */
 .in-app {
     width: auto;
     max-width: 480px;

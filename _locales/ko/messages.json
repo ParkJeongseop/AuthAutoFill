@@ -304,5 +304,13 @@
     "app_open_settings": {
         "message": "Safari 확장 프로그램 설정 열기",
         "description": "Safari container app only."
+    },
+    "app_extension_unknown_samsung": {
+        "message": "삼성 인터넷의 '추가 기능'에서 본인인증 자동완성을 켜 주세요. 여기서 저장한 프로필과 사이트 설정은 삼성 인터넷에 바로 반영됩니다.",
+        "description": "Samsung Internet container app (Android) only."
+    },
+    "app_open_settings_samsung": {
+        "message": "삼성 인터넷 추가 기능 열기",
+        "description": "Samsung Internet container app (Android) only."
     }
 }

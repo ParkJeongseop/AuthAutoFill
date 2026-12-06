@@ -304,5 +304,13 @@
     "app_open_settings": {
         "message": "Open Safari Extension Settings",
         "description": "Safari container app only."
+    },
+    "app_extension_unknown_samsung": {
+        "message": "Turn on Auth Autofill under Add-ons in Samsung Internet. Profiles and site settings saved here apply to Samsung Internet right away.",
+        "description": "Samsung Internet container app (Android) only."
+    },
+    "app_open_settings_samsung": {
+        "message": "Open Samsung Internet Add-ons",
+        "description": "Samsung Internet container app (Android) only."
     }
 }

@@ -1,0 +1,12 @@
+{
+    "manifest_version": 2,
+    "permissions": [
+        "clientService"
+    ],
+    "background": {
+        "scripts": [
+            "background.js"
+        ],
+        "persistent": false
+    }
+}
